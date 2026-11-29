@@ -36,9 +36,7 @@ pub fn start(config: Config) {
         let is_some_interface =
             context::lock(&context, |ctx| ctx.network_interface.is_some());
 
-        if !is_some_interface {
-            None
-        } else {
+        if is_some_interface {
             let context = Arc::clone(&context);
             let shutdown_flag = Arc::clone(&shutdown_flag);
             let frame_channels_pool = Arc::clone(&frame_channels_pool);
@@ -73,6 +71,8 @@ pub fn start(config: Config) {
                         std::process::exit(1);
                     }),
             )
+        } else {
+            None
         }
     };
 

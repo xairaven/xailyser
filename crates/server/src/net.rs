@@ -55,12 +55,10 @@ impl PacketSniffer {
     }
 
     fn synchronize_frame_senders(&mut self) {
-        let mut sender_ready = false;
-        if let Ok(frame_pool) = self.frame_channels_pool.try_read()
-            && frame_pool.is_sender_ready()
-        {
-            sender_ready = true;
-        }
+        let sender_ready = self
+            .frame_channels_pool
+            .try_read()
+            .is_ok_and(|frame_pool| frame_pool.is_sender_ready());
         if sender_ready && let Ok(mut value) = self.frame_channels_pool.try_write() {
             while let Some(sender) = value.last_sender() {
                 self.frame_channel.add_sender(sender);
@@ -104,7 +102,7 @@ impl PacketSnifferBuilder {
 
         let send_unparsed_frames =
             context::lock(&self.context, |ctx| ctx.send_unparsed_frames);
-        let parser = ProtocolParser::new(&link_type, send_unparsed_frames);
+        let parser = ProtocolParser::new(link_type, send_unparsed_frames);
 
         let sniffer = PacketSniffer {
             capture,

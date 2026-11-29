@@ -47,7 +47,7 @@ impl Serialize for Config {
             state.serialize_field("interface", "none")?;
         }
 
-        state.serialize_field("log_format", &self.log_format.to_string())?;
+        state.serialize_field("log_format", &self.log_format)?;
         state.serialize_field("log_level", &self.log_level.to_string())?;
         state.serialize_field("password", &self.password)?;
         state.serialize_field("port", &self.port)?;
@@ -134,7 +134,7 @@ impl ConfigError {
             Self::IOError(err) => Some(err.to_string()),
             Self::TomlSerializationError(err) => Some(err.to_string()),
             Self::TomlDeserializationError(err) => Some(err.to_string()),
-            _ => None,
+            Self::UnknownLogLevel => None,
         }
     }
 }

@@ -34,12 +34,10 @@ const BATCH_SIZE: usize = 100;
 
 impl WsHandler {
     pub fn start(&mut self, tcp_stream: TcpStream) -> Result<(), WsError> {
-        let ws_stream = match self.connect(tcp_stream) {
-            Ok(value) => {
-                log::info!("WS-{}. Websocket connection established.", self.id);
-                value
-            },
-            Err(err) => return Err(err),
+        let ws_stream = {
+            let value = self.connect(tcp_stream)?;
+            log::info!("WS-{}. Websocket connection established.", self.id);
+            value
         };
 
         self.send_receive_messages(ws_stream);
@@ -67,6 +65,10 @@ impl WsHandler {
                 .map_err(|_| WsError::InvalidCompressionHeader)
         })?;
 
+        #[allow(
+            clippy::result_large_err,
+            reason = "Error type is fixed by tungstenite's handshake callback"
+        )]
         let check_authentication = |req: &server::Request, response: server::Response| {
             let password_header = req.headers().get(auth::AUTH_HEADER);
             let compression_header = req.headers().get(auth::COMPRESSION_HEADER);
@@ -173,7 +175,7 @@ impl WsHandler {
 
         let _ = stream.close(Some(CloseFrame {
             code: CloseCode::Normal,
-            reason: Default::default(),
+            reason: Utf8Bytes::default(),
         }));
     }
 
@@ -199,9 +201,10 @@ impl WsHandler {
             return Ok(());
         }
 
-        match self.compression {
-            true => self.handle_binary_compressed(msg, stream)?,
-            false => self.handle_text_uncompressed(&msg, stream)?,
+        if self.compression {
+            self.handle_binary_compressed(msg, stream)?;
+        } else {
+            self.handle_text_uncompressed(&msg, stream)?;
         }
 
         Ok(())
@@ -243,7 +246,7 @@ impl WsHandler {
     fn handle_read_error(
         &self, err: tungstenite::Error,
     ) -> Result<(), Box<tungstenite::Error>> {
-        use tungstenite::Error::*;
+        use tungstenite::Error::{AlreadyClosed, ConnectionClosed, Io};
         match err {
             ConnectionClosed => {
                 log::info!("WS-{}. Connection closed.", self.id);

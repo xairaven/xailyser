@@ -11,7 +11,7 @@ use std::thread;
 use std::thread::JoinHandle;
 use thiserror::Error;
 
-const LOCALHOST: IpAddr = IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1));
+const LOCALHOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
 pub struct TcpHandler {
     context: Arc<Mutex<Context>>,
@@ -61,10 +61,10 @@ impl TcpHandler {
                             let frame_receiver = match self.frame_channels_pool.write() {
                                 Ok(mut value) => {
                                     value.create();
-                                    value.last_receiver().map_or_else(|| {
+                                    value.last_receiver().unwrap_or_else(|| {
                                         log::error!("Failed to create broadcast receiver from pool.");
                                         std::process::exit(1);
-                                    }, |receiver| receiver)
+                                    })
                                 }
                                 Err(err) => {
                                     log::error!("Broadcast pool lock failed: {err}");
@@ -116,7 +116,6 @@ impl TcpHandler {
                         || err.kind() == std::io::ErrorKind::TimedOut =>
                 {
                     thread::sleep(CONNECTION_TIMEOUT);
-                    continue;
                 },
                 Err(err) => {
                     log::error!("Connection failed! {err}");

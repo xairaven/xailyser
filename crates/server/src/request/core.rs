@@ -28,7 +28,7 @@ pub fn process(
         Request::SaveConfig => {
             let response =
                 lock_with_response(context, |ctx| match ctx.config.save_to_file() {
-                    Ok(_) => Response::SuccessSaveConfig,
+                    Ok(()) => Response::SuccessSaveConfig,
                     Err(_) => Response::Error(ServerError::FailedToSaveConfig),
                 });
             Some(response)
