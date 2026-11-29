@@ -48,7 +48,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
 
     // PLEN
     let (rest, protocol_address_length) = be_u8().parse(rest)?;
-    if protocol_address_length != ip::address::V4_LENGTH_BYTES as u8 {
+    if usize::from(protocol_address_length) != ip::address::V4_LENGTH_BYTES {
         return Err(ParserError::ErrorVerify.to_nom(bytes));
     }
 
@@ -86,7 +86,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     Finish::finish(Ok((rest, ProtocolData::Arp(arp))))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Arp {
     pub hardware_type: HardwareType,
     pub protocol_type: EtherType,
@@ -103,7 +103,7 @@ pub struct Arp {
     pub target_ip: Ipv4Addr,
 }
 
-#[derive(Clone, Debug, Error, PartialEq)]
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum ArpError {
     #[error("Bad hardware length")]
     BadHardwareLength,
@@ -115,7 +115,7 @@ pub enum ArpError {
     OperationUnknown,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ArpDto {
     pub operation: Operation,
 
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn test_arp_without_ethernet_padding() {
-        let hex_actual = "00 1A 8C 10 AD 30 00 1E 68 51 4F A9 08 06 00 01 08 00 06 04 00 02 00 1E 68 51 4F A9 AC 10 FF 01 00 1A 8C 10 AD 30 AC 10 00 01".replace(" ", "");
+        let hex_actual = "00 1A 8C 10 AD 30 00 1E 68 51 4F A9 08 06 00 01 08 00 06 04 00 02 00 1E 68 51 4F A9 AC 10 FF 01 00 1A 8C 10 AD 30 AC 10 00 01".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -161,23 +161,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -188,16 +183,15 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_arp = match metadata.layers[1].clone() {
-            ProtocolData::Arp(value) => value,
-            _ => panic!(),
+        let ProtocolData::Arp(actual_arp) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_arp = Arp {
             hardware_type: HardwareType::Ethernet,
             protocol_type: EtherType::Ipv4,
-            hardware_address_length: ethernet::mac::LENGTH_BYTES as u8,
-            protocol_address_length: ip::address::V4_LENGTH_BYTES as u8,
+            hardware_address_length: u8::try_from(ethernet::mac::LENGTH_BYTES).unwrap(),
+            protocol_address_length: u8::try_from(ip::address::V4_LENGTH_BYTES).unwrap(),
             operation: Operation::Reply,
             sender_mac: MacAddress::try_from("00:1E:68:51:4F:A9").unwrap(),
             sender_ip: Ipv4Addr::new(172, 16, 255, 1),
@@ -210,7 +204,7 @@ mod tests {
 
     #[test]
     fn test_arp_with_ethernet_padding() {
-        let hex_actual = "00 1E 68 51 4F A9 00 1A 8C 10 AD 30 08 06 00 01 08 00 06 04 00 01 00 1A 8C 10 AD 30 AC 10 00 01 00 00 00 00 00 00 AC 10 FF 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00".replace(" ", "");
+        let hex_actual = "00 1E 68 51 4F A9 00 1A 8C 10 AD 30 08 06 00 01 08 00 06 04 00 01 00 1A 8C 10 AD 30 AC 10 00 01 00 00 00 00 00 00 AC 10 FF 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -219,23 +213,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -246,16 +235,15 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_arp = match metadata.layers[1].clone() {
-            ProtocolData::Arp(value) => value,
-            _ => panic!(),
+        let ProtocolData::Arp(actual_arp) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_arp = Arp {
             hardware_type: HardwareType::Ethernet,
             protocol_type: EtherType::Ipv4,
-            hardware_address_length: ethernet::mac::LENGTH_BYTES as u8,
-            protocol_address_length: ip::address::V4_LENGTH_BYTES as u8,
+            hardware_address_length: u8::try_from(ethernet::mac::LENGTH_BYTES).unwrap(),
+            protocol_address_length: u8::try_from(ip::address::V4_LENGTH_BYTES).unwrap(),
             operation: Operation::Request,
             sender_mac: MacAddress::try_from("00:1A:8C:10:AD:30").unwrap(),
             sender_ip: Ipv4Addr::new(172, 16, 0, 1),

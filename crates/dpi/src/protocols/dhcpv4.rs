@@ -25,7 +25,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
 
     // Hardware Type, 1 byte
     let (rest, htype) = be_u8().parse(rest)?;
-    let htype = HardwareType::try_from(htype as u16)
+    let htype = HardwareType::try_from(u16::from(htype))
         .map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
 
     // Hardware Address Length, 1 byte
@@ -99,14 +99,14 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
         let mut rest_buffer = rest;
         loop {
             let (rest, option) = Options::parse(rest_buffer)?;
-            if option == OptionData::Pad {
-                continue;
-            } else if option == OptionData::End {
+            if option == OptionData::End {
                 break;
             }
 
-            options.push(option);
             rest_buffer = rest;
+            if option != OptionData::Pad {
+                options.push(option);
+            }
         }
     }
 
@@ -132,7 +132,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     Finish::finish(Ok((empty, ProtocolData::DHCPv4(protocol))))
 }
 
-pub fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
+pub const fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
     const SERVER_PORT: u16 = 67;
     const CLIENT_PORT: u16 = 68;
 
@@ -142,7 +142,7 @@ pub fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
         || port_destination == CLIENT_PORT
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DHCPv4 {
     pub message_type: OperationType,
     pub hardware_type: HardwareType,
@@ -163,7 +163,7 @@ pub struct DHCPv4 {
 
 // FUTURE: Other options...
 // RFC 2132: https://datatracker.ietf.org/doc/html/rfc2132
-#[derive(Clone, Debug, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u8)]
 pub enum Options {
     Pad = 0,
@@ -185,9 +185,9 @@ impl Options {
         };
 
         // Just skipping or breaking
-        if let Self::Pad = option {
+        if option == Self::Pad {
             return Ok((rest, OptionData::Pad));
-        } else if let Self::End = option {
+        } else if option == Self::End {
             return Ok((rest, OptionData::End));
         }
 
@@ -264,7 +264,7 @@ impl Options {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OptionData {
     Pad,
     End,
@@ -277,14 +277,16 @@ pub enum OptionData {
     SubnetMask(Ipv4Addr),
 }
 
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(
+    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
+)]
 #[repr(u8)]
 pub enum OperationType {
     BootRequest = 1,
     BootReply = 2,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u8)]
 pub enum MessageType {
     Discover = 1,
@@ -297,7 +299,7 @@ pub enum MessageType {
     Inform = 8,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DHCPv4Dto {
     pub message_type: OperationType,
     pub old_client_address: Ipv4Addr,
@@ -338,7 +340,7 @@ mod tests {
 
     #[test]
     fn test_dhcp() {
-        let hex_actual = "FF FF FF FF FF FF 00 19 B9 DA 15 A0 08 00 45 00 01 48 13 DE 00 00 80 11 F4 B0 AC 10 85 06 FF FF FF FF 00 43 00 44 01 34 38 ED 02 01 06 00 65 BB D3 BB 00 00 80 00 AC 10 85 27 00 00 00 00 00 00 00 00 00 00 00 00 D4 BE D9 28 21 33 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 63 82 53 63 35 01 05 36 04 AC 10 85 06 01 04 FF FF FF 00 0F 0B 6A 61 61 6C 61 6D 2E 6E 65 74 00 03 04 AC 10 85 01 06 08 AC 10 85 06 AC 10 80 CA FF 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00".replace(" ", "");
+        let hex_actual = "FF FF FF FF FF FF 00 19 B9 DA 15 A0 08 00 45 00 01 48 13 DE 00 00 80 11 F4 B0 AC 10 85 06 FF FF FF FF 00 43 00 44 01 34 38 ED 02 01 06 00 65 BB D3 BB 00 00 80 00 AC 10 85 27 00 00 00 00 00 00 00 00 00 00 00 00 D4 BE D9 28 21 33 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 63 82 53 63 35 01 05 36 04 AC 10 85 06 01 04 FF FF FF 00 0F 0B 6A 61 61 6C 61 6D 2E 6E 65 74 00 03 04 AC 10 85 01 06 08 AC 10 85 06 AC 10 80 CA FF 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -347,23 +349,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -374,9 +371,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -397,9 +393,8 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_udp = match metadata.layers[2].clone() {
-            ProtocolData::UDP(value) => value,
-            _ => panic!(),
+        let ProtocolData::UDP(actual_udp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_udp = UDP {
@@ -411,9 +406,8 @@ mod tests {
 
         assert_eq!(actual_udp, expected_udp);
 
-        let actual_dhcp = match metadata.layers[3].clone() {
-            ProtocolData::DHCPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::DHCPv4(actual_dhcp) = metadata.layers[3].clone() else {
+            panic!()
         };
 
         let expected_dhcp = DHCPv4 {
@@ -421,7 +415,7 @@ mod tests {
             hardware_type: HardwareType::Ethernet,
             hardware_length: 6,
             hops: 0,
-            x_id: 0x65bbd3bb,
+            x_id: 0x65bb_d3bb,
             secs: 0,
             broadcast_flag: 1,
             old_client_address: Ipv4Addr::from_str("172.16.133.39").unwrap(),

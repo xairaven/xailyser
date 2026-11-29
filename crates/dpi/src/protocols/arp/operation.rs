@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 use strum_macros::Display;
 
 pub const LENGTH_BYTES: usize = 2;
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(
+    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
+)]
 #[repr(u16)]
 pub enum Operation {
     Request = 1,
@@ -16,7 +18,7 @@ pub enum Operation {
 }
 
 impl Operation {
-    pub fn bytes(&self) -> &[u8] {
+    pub const fn bytes(&self) -> &[u8] {
         match self {
             Self::Request => &[0x00, 0x01],
             Self::Reply => &[0x00, 0x02],

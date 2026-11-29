@@ -1,9 +1,9 @@
 use num_enum::TryFromPrimitive;
 use serde::{Deserialize, Serialize};
 
-/// IANA: https://www.iana.org/assignments/protocol-numbers/protocol-numbers.xhtml
+/// IANA: <https://www.iana.org/assignments/protocol-numbers/protocol-numbers.xhtml>
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u8)]
 pub enum IpNextLevelProtocol {
     HOPOPT = 0,

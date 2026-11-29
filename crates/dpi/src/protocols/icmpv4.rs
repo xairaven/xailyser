@@ -35,7 +35,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     Finish::finish(Ok((rest, ProtocolData::ICMPv4(protocol))))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ICMPv4 {
     pub message_type: MessageType,
     pub code: u8,
@@ -43,7 +43,9 @@ pub struct ICMPv4 {
     pub data: Vec<u8>,
 }
 
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(
+    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
+)]
 #[repr(u8)]
 pub enum MessageType {
     EchoReply = 0,
@@ -90,7 +92,7 @@ pub enum MessageType {
     Reserved = 255,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ICMPv4Dto {
     pub message_type: MessageType,
     pub code: u8,
@@ -120,7 +122,7 @@ mod tests {
 
     #[test]
     fn test_icmpv4() {
-        let hex_actual = "00 1A 8C 10 AD 30 00 1E 68 51 4F A9 08 00 45 00 00 3C 7E 74 00 00 20 01 EB DF AC 10 FF 01 43 D7 41 84 08 00 40 08 00 01 0F 55 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50 51 52 53 54 55 56 57 41 42 43 44 45 46 47 48 49".replace(" ", "");
+        let hex_actual = "00 1A 8C 10 AD 30 00 1E 68 51 4F A9 08 00 45 00 00 3C 7E 74 00 00 20 01 EB DF AC 10 FF 01 43 D7 41 84 08 00 40 08 00 01 0F 55 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50 51 52 53 54 55 56 57 41 42 43 44 45 46 47 48 49".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -129,23 +131,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -156,9 +153,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -179,9 +175,8 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_icmp = match metadata.layers[2].clone() {
-            ProtocolData::ICMPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::ICMPv4(actual_icmp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_icmp = ICMPv4 {

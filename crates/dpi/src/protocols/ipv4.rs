@@ -30,7 +30,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     // IHL is stored in 32bit words. So, we are doing IHL * 32 / 8 (bits in bytes)
     let ihl = ihl
         .checked_mul(4)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
 
     // Differentiated Services Code Point (6 bits), Explicit Congestion Notification (2 bits)
     let (rest, (dscp, ecn)): (&[u8], (u8, u8)) =
@@ -47,18 +47,19 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
         .get(
             ..total_len
                 .checked_sub(4)
-                .ok_or(ParserError::ErrorVerify.to_nom(bytes))? as usize,
+                .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?
+                as usize,
         )
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
-    let boundary = ihl
-        .checked_sub(4)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))? as usize;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
+    let boundary =
+        ihl.checked_sub(4)
+            .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))? as usize;
     let rest = packet
         .get(..boundary)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
     let payload = packet
         .get(boundary..)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
 
     // Identification - 2 bytes
     let (rest, identification) = be_u16().parse(rest)?;
@@ -89,7 +90,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     if rest.len()
         != (ihl as usize)
             .checked_sub(PACKET_NECESSARY_LENGTH_BYTES)
-            .ok_or(ParserError::ErrorVerify.to_nom(bytes))?
+            .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?
     {
         return Err(ParserError::ErrorVerify.to_nom(bytes));
     }
@@ -127,7 +128,7 @@ pub fn best_children(metadata: &FrameMetadata) -> Option<ProtocolId> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IPv4 {
     pub version: u8,
     pub internet_header_length: u16,
@@ -144,7 +145,7 @@ pub struct IPv4 {
     pub address_destination: Ipv4Addr,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IPv4Dto {
     pub address_source: Ipv4Addr,
     pub address_destination: Ipv4Addr,
@@ -174,7 +175,7 @@ mod tests {
 
     #[test]
     fn test_ipv4_with_ethernet_padding() {
-        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 28 2B AE 00 00 34 06 79 55 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 6C 0B 18 D9 CD D6 50 10 01 B4 BD 69 00 00 00 00 00 00 00 00".replace(" ", "");
+        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 28 2B AE 00 00 34 06 79 55 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 6C 0B 18 D9 CD D6 50 10 01 B4 BD 69 00 00 00 00 00 00 00 00".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -183,23 +184,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -210,9 +206,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -236,7 +231,7 @@ mod tests {
 
     #[test]
     fn test_ipv4_without_ethernet_padding() {
-        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 63 2B B1 00 00 34 06 79 17 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 71 7C 18 D9 CD D6 50 18 01 B4 3D CA 00 00 17 03 01 00 36 B5 2A 58 A3 3D BD EC F3 7C C9 C4 43 B9 5D 94 C9 3D 9D E5 75 11 47 6E 2E A0 E0 8B 1B 64 44 BE D8 06 FE 5B 00 69 B3 12 D0 D9 37 87 87 F4 1C 42 E3 00 16 EE 14 CA 69".replace(" ", "");
+        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 63 2B B1 00 00 34 06 79 17 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 71 7C 18 D9 CD D6 50 18 01 B4 3D CA 00 00 17 03 01 00 36 B5 2A 58 A3 3D BD EC F3 7C C9 C4 43 B9 5D 94 C9 3D 9D E5 75 11 47 6E 2E A0 E0 8B 1B 64 44 BE D8 06 FE 5B 00 69 B3 12 D0 D9 37 87 87 F4 1C 42 E3 00 16 EE 14 CA 69".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -245,23 +240,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -272,9 +262,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {

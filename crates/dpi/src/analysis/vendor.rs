@@ -22,7 +22,7 @@ pub fn read_database(path: PathBuf) -> io::Result<(OuiRadixTree, usize)> {
         if line.starts_with('#') || line.is_empty() {
             continue;
         }
-        let parts: Vec<&str> = line.splitn(3, "\t").map(|part| part.trim()).collect();
+        let parts: Vec<&str> = line.splitn(3, '\t').map(str::trim).collect();
         debug_assert_eq!(parts.len(), 3);
         let prefix_raw = match parts.first() {
             Some(value) => *value,
@@ -70,7 +70,7 @@ pub fn read_database(path: PathBuf) -> io::Result<(OuiRadixTree, usize)> {
 pub fn lookup_vendor(tree: &OuiRadixTree, mac: &MacAddress) -> Option<Vendor> {
     const MASKS: [usize; 3] = [36, 28, 24];
     let bits = mac.to_bit_string();
-    for mask in MASKS.iter() {
+    for mask in &MASKS {
         let Some(bits) = bits.get(..*mask) else {
             continue;
         };
@@ -86,7 +86,10 @@ mod tests {
     use super::*;
     use std::sync::LazyLock;
 
-    const PATH: &str = "../resources/oui-database.txt";
+    const PATH: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../resources/oui-database.txt"
+    );
     static TREE: LazyLock<OuiRadixTree> =
         LazyLock::new(|| read_database(PathBuf::from(PATH)).unwrap().0);
 

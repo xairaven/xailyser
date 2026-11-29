@@ -9,20 +9,20 @@ use serde::{Deserialize, Serialize};
 
 pub const LENGTH_BYTES: usize = 2;
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u16)]
 pub enum HardwareType {
     Ethernet = 1,
 }
 
 impl HardwareType {
-    pub fn bytes(&self) -> &[u8] {
+    pub const fn bytes(&self) -> &[u8] {
         match self {
             Self::Ethernet => &[0x00, 0x01],
         }
     }
 
-    pub fn validate_length(&self, length: usize) -> Result<(), ArpError> {
+    pub const fn validate_length(&self, length: usize) -> Result<(), ArpError> {
         match self {
             Self::Ethernet => {
                 let is_validated = length == ethernet::mac::LENGTH_BYTES;

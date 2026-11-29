@@ -13,7 +13,9 @@ use strum_macros::{Display, EnumIter};
 /// That's it! After that, write tests and verify that parsing works correctly.
 
 // FEATURE: FTP, TLS/SSL, IMAP, POP3, SMTP, SSH, SIP, RTP
-#[derive(Clone, Debug, EnumIter, Display, Serialize, Deserialize, PartialEq, Copy)]
+#[derive(
+    Clone, Debug, EnumIter, Display, Serialize, Deserialize, PartialEq, Eq, Copy,
+)]
 pub enum ProtocolId {
     Arp,
     DHCPv4,
@@ -30,7 +32,7 @@ pub enum ProtocolId {
 }
 
 impl ProtocolId {
-    pub fn root(link_type: &pcap::Linktype) -> Option<Self> {
+    pub const fn root(link_type: pcap::Linktype) -> Option<Self> {
         match link_type {
             pcap::Linktype(1) => Some(Self::Ethernet),
             _ => None,
@@ -56,14 +58,14 @@ impl ProtocolId {
 
     pub fn check_ports(&self) -> Option<PortFn> {
         match self {
-            Self::Ethernet => None,
-            Self::Arp => None,
-            Self::IPv4 => None,
-            Self::IPv6 => None,
-            Self::ICMPv4 => None,
-            Self::ICMPv6 => None,
-            Self::TCP => None,
-            Self::UDP => None,
+            Self::Ethernet
+            | Self::Arp
+            | Self::IPv4
+            | Self::IPv6
+            | Self::ICMPv4
+            | Self::ICMPv6
+            | Self::TCP
+            | Self::UDP => None,
             Self::DHCPv4 => Some(dhcpv4::is_protocol_default),
             Self::DHCPv6 => Some(dhcpv6::is_protocol_default),
             Self::DNS => Some(dns::is_protocol_default),
@@ -74,13 +76,13 @@ impl ProtocolId {
     pub fn best_children(&self, metadata: &FrameMetadata) -> Option<Self> {
         match self {
             Self::Ethernet => ethernet::best_children(metadata),
-            Self::Arp => None,
-            Self::DHCPv4 => None,
-            Self::DHCPv6 => None,
-            Self::DNS => None,
-            Self::HTTP => None,
-            Self::ICMPv4 => None,
-            Self::ICMPv6 => None,
+            Self::Arp
+            | Self::DHCPv4
+            | Self::DHCPv6
+            | Self::DNS
+            | Self::HTTP
+            | Self::ICMPv4
+            | Self::ICMPv6 => None,
             Self::IPv4 => ipv4::best_children(metadata),
             Self::IPv6 => ipv6::best_children(metadata),
             Self::TCP => tcp::best_children(metadata),
@@ -91,21 +93,21 @@ impl ProtocolId {
     pub fn children(&self) -> Option<Vec<Self>> {
         match self {
             Self::Ethernet => Some(vec![Self::Arp, Self::IPv4, Self::IPv6]),
-            Self::Arp => None,
-
             Self::IPv4 => Some(vec![Self::ICMPv4, Self::TCP, Self::UDP]),
             Self::IPv6 => Some(vec![Self::TCP, Self::UDP, Self::ICMPv6, Self::IPv6]),
-            Self::ICMPv4 => None,
-            Self::ICMPv6 => None,
 
             // TODO: TCP, UDP: Add HTTPS
-            Self::TCP => Some(vec![Self::HTTP, Self::DNS, Self::DHCPv4, Self::DHCPv6]),
-            Self::UDP => Some(vec![Self::HTTP, Self::DNS, Self::DHCPv4, Self::DHCPv6]),
+            Self::TCP | Self::UDP => {
+                Some(vec![Self::HTTP, Self::DNS, Self::DHCPv4, Self::DHCPv6])
+            },
 
-            Self::DHCPv4 => None,
-            Self::DHCPv6 => None,
-            Self::DNS => None,
-            Self::HTTP => None,
+            Self::Arp
+            | Self::ICMPv4
+            | Self::ICMPv6
+            | Self::DHCPv4
+            | Self::DHCPv6
+            | Self::DNS
+            | Self::HTTP => None,
         }
     }
 }

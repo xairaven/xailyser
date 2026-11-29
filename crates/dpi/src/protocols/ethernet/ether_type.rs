@@ -6,7 +6,7 @@ use nom::number::be_u16;
 use num_enum::TryFromPrimitive;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u16)]
 pub enum EtherType {
     Arp = 0x0806,
@@ -19,7 +19,7 @@ pub enum EtherType {
 }
 
 impl EtherType {
-    pub fn bytes(&self) -> &[u8] {
+    pub const fn bytes(&self) -> &[u8] {
         match self {
             Self::Arp => &[0x08, 0x06],
             Self::ArpFrameRelay => &[0x08, 0x08],

@@ -21,7 +21,7 @@ impl MacAddress {
             return false;
         }
 
-        self.0[0] & 0b00000001 == 1
+        self.0[0] & 0b0000_0001 == 1
     }
 
     pub fn to_bit_string(&self) -> String {
@@ -50,7 +50,7 @@ impl TryFrom<&str> for MacAddress {
     type Error = EthernetError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let s = value.replace(":", "").replace(".", "").replace("-", "");
+        let s = value.replace([':', '.', '-'], "");
         let bytes = hex::decode(&s).map_err(|_| EthernetError::MacFailedHexDecode)?;
         let bytes = <[u8; LENGTH_BYTES]>::try_from(bytes)
             .map_err(|_| EthernetError::MacInvalidStringLength)?;
@@ -70,7 +70,7 @@ impl std::fmt::Display for MacAddress {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Vendor {
     pub short: String,
     pub full: String,
@@ -92,30 +92,30 @@ mod tests {
     #[test]
     fn test_is_broadcast() {
         let mac = MacAddress([0xFF; LENGTH_BYTES]);
-        assert_eq!(mac.is_broadcast(), true);
+        assert!(mac.is_broadcast());
     }
 
     #[test]
     fn test_is_not_broadcast() {
         let mac = MacAddress::try_from("00:1A:2B:3C:4D:5E").unwrap();
-        assert_eq!(mac.is_broadcast(), false);
+        assert!(!mac.is_broadcast());
     }
 
     #[test]
     fn test_is_multicast() {
         let mac = MacAddress::try_from("01:00:5e:02:02:04").unwrap();
-        assert_eq!(mac.is_multicast(), true);
+        assert!(mac.is_multicast());
     }
 
     #[test]
     fn test_is_multicast_ipv6() {
         let mac = MacAddress::try_from("33:33:00:00:00:02").unwrap();
-        assert_eq!(mac.is_multicast(), true);
+        assert!(mac.is_multicast());
     }
 
     #[test]
     fn test_is_not_multicast() {
         let mac = MacAddress::try_from("00:1A:2B:3C:4D:5E").unwrap();
-        assert_eq!(mac.is_multicast(), false);
+        assert!(!mac.is_multicast());
     }
 }

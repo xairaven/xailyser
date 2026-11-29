@@ -35,7 +35,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     Finish::finish(Ok((rest, ProtocolData::ICMPv6(protocol))))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ICMPv6 {
     pub message_type: MessageType,
     pub code: u8,
@@ -43,7 +43,9 @@ pub struct ICMPv6 {
     pub data: Vec<u8>,
 }
 
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(
+    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
+)]
 #[repr(u8)]
 pub enum MessageType {
     Reserved = 0,
@@ -94,7 +96,7 @@ pub enum MessageType {
     ReservedExpansionInfoMessages = 255,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ICMPv6Dto {
     pub message_type: MessageType,
     pub code: u8,
@@ -126,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_icmpv6_advertisement() {
-        let hex_actual = "00 60 97 07 69 EA 00 00 86 05 80 DA 86 DD 60 00 00 00 00 18 3A FF FE 80 00 00 00 00 00 00 02 00 86 FF FE 05 80 DA FE 80 00 00 00 00 00 00 02 60 97 FF FE 07 69 EA 88 00 2A 18 40 00 00 00 FE 80 00 00 00 00 00 00 02 00 86 FF FE 05 80 DA".replace(" ", "");
+        let hex_actual = "00 60 97 07 69 EA 00 00 86 05 80 DA 86 DD 60 00 00 00 00 18 3A FF FE 80 00 00 00 00 00 00 02 00 86 FF FE 05 80 DA FE 80 00 00 00 00 00 00 02 60 97 FF FE 07 69 EA 88 00 2A 18 40 00 00 00 FE 80 00 00 00 00 00 00 02 00 86 FF FE 05 80 DA".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -135,23 +137,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -162,9 +159,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv6 = match metadata.layers[1].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -180,9 +176,8 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_icmp = match metadata.layers[2].clone() {
-            ProtocolData::ICMPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::ICMPv6(actual_icmp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_icmp = ICMPv6 {
@@ -200,7 +195,7 @@ mod tests {
 
     #[test]
     fn test_icmpv6_ping() {
-        let hex_actual = "00 00 86 05 80 DA 00 60 97 07 69 EA 86 DD 60 00 00 00 00 10 3A 40 3F FE 05 07 00 00 00 01 02 60 97 FF FE 07 69 EA 3F FE 05 07 00 00 00 01 02 00 86 FF FE 05 80 DA 81 00 1E 76 7B 20 00 00 19 C9 E7 36 44 E0 0B 00".replace(" ", "");
+        let hex_actual = "00 00 86 05 80 DA 00 60 97 07 69 EA 86 DD 60 00 00 00 00 10 3A 40 3F FE 05 07 00 00 00 01 02 60 97 FF FE 07 69 EA 3F FE 05 07 00 00 00 01 02 00 86 FF FE 05 80 DA 81 00 1E 76 7B 20 00 00 19 C9 E7 36 44 E0 0B 00".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -209,23 +204,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -236,9 +226,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv6 = match metadata.layers[1].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -256,9 +245,8 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_icmp = match metadata.layers[2].clone() {
-            ProtocolData::ICMPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::ICMPv6(actual_icmp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_icmp = ICMPv6 {

@@ -44,7 +44,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     // Cutting ethernet padding
     let payload = rest
         .get(..payload_length as usize)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
 
     let protocol = IPv6 {
         version,
@@ -74,7 +74,7 @@ pub fn best_children(metadata: &FrameMetadata) -> Option<ProtocolId> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IPv6 {
     pub version: u8,
     pub traffic_class: u8,
@@ -86,7 +86,7 @@ pub struct IPv6 {
     pub address_destination: Ipv6Addr,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IPv6Dto {
     pub address_source: Ipv6Addr,
     pub address_destination: Ipv6Addr,
@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn test_ipv6_tcp_http() {
-        let hex_actual = "22 1A 95 D6 7A 23 86 93 23 D3 37 8E 86 DD 60 0D 68 4A 00 7D 06 40 FC 00 00 02 00 00 00 02 00 00 00 00 00 00 00 01 FC 00 00 02 00 00 00 01 00 00 00 00 00 00 00 01 A9 A0 1F 90 02 1B 63 8D BA 31 1E 8E 80 18 00 CF C9 2E 00 00 01 01 08 0A 80 1D A5 22 80 1D A5 22 47 45 54 20 2F 68 65 6C 6C 6F 2E 74 78 74 20 48 54 54 50 2F 31 2E 31 0D 0A 55 73 65 72 2D 41 67 65 6E 74 3A 20 63 75 72 6C 2F 37 2E 33 38 2E 30 0D 0A 48 6F 73 74 3A 20 5B 66 63 30 30 3A 32 3A 30 3A 31 3A 3A 31 5D 3A 38 30 38 30 0D 0A 41 63 63 65 70 74 3A 20 2A 2F 2A 0D 0A 0D 0A".replace(" ", "");
+        let hex_actual = "22 1A 95 D6 7A 23 86 93 23 D3 37 8E 86 DD 60 0D 68 4A 00 7D 06 40 FC 00 00 02 00 00 00 02 00 00 00 00 00 00 00 01 FC 00 00 02 00 00 00 01 00 00 00 00 00 00 00 01 A9 A0 1F 90 02 1B 63 8D BA 31 1E 8E 80 18 00 CF C9 2E 00 00 01 01 08 0A 80 1D A5 22 80 1D A5 22 47 45 54 20 2F 68 65 6C 6C 6F 2E 74 78 74 20 48 54 54 50 2F 31 2E 31 0D 0A 55 73 65 72 2D 41 67 65 6E 74 3A 20 63 75 72 6C 2F 37 2E 33 38 2E 30 0D 0A 48 6F 73 74 3A 20 5B 66 63 30 30 3A 32 3A 30 3A 31 3A 3A 31 5D 3A 38 30 38 30 0D 0A 41 63 63 65 70 74 3A 20 2A 2F 2A 0D 0A 0D 0A".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -130,23 +130,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -157,9 +152,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv6 = match metadata.layers[1].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -175,16 +169,15 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 43424,
             port_destination: 8080,
-            sequence_number: 0x021b638d,
-            acknowledgement_number: 0xba311e8e,
+            sequence_number: 0x021b_638d,
+            acknowledgement_number: 0xba31_1e8e,
             data_offset: 32,
             reserved: 0,
             flags: tcp::Flags {
@@ -203,7 +196,7 @@ mod tests {
             options: vec![
                 tcp::OptionData::NoOperation,
                 tcp::OptionData::NoOperation,
-                tcp::OptionData::Timestamps(2149426466, 2149426466),
+                tcp::OptionData::Timestamps(2_149_426_466, 2_149_426_466),
             ],
         };
 
@@ -212,7 +205,7 @@ mod tests {
 
     #[test]
     fn test_ipv6_tcp() {
-        let hex_actual = "22 1A 95 D6 7A 23 86 93 23 D3 37 8E 86 DD 60 0D 68 4A 00 20 06 40 FC 00 00 02 00 00 00 02 00 00 00 00 00 00 00 01 FC 00 00 02 00 00 00 01 00 00 00 00 00 00 00 01 A9 A0 1F 90 02 1B 63 EB BA 31 1F 86 80 10 00 D8 2A 66 00 00 01 01 08 0A 80 1D A5 25 80 1D A5 25".replace(" ", "");
+        let hex_actual = "22 1A 95 D6 7A 23 86 93 23 D3 37 8E 86 DD 60 0D 68 4A 00 20 06 40 FC 00 00 02 00 00 00 02 00 00 00 00 00 00 00 01 FC 00 00 02 00 00 00 01 00 00 00 00 00 00 00 01 A9 A0 1F 90 02 1B 63 EB BA 31 1F 86 80 10 00 D8 2A 66 00 00 01 01 08 0A 80 1D A5 25 80 1D A5 25".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -221,23 +214,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -248,9 +236,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv6 = match metadata.layers[1].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -266,16 +253,15 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 43424,
             port_destination: 8080,
-            sequence_number: 0x021b63eb,
-            acknowledgement_number: 0xba311f86,
+            sequence_number: 0x021b_63eb,
+            acknowledgement_number: 0xba31_1f86,
             data_offset: 32,
             reserved: 0,
             flags: tcp::Flags {
@@ -294,7 +280,7 @@ mod tests {
             options: vec![
                 tcp::OptionData::NoOperation,
                 tcp::OptionData::NoOperation,
-                tcp::OptionData::Timestamps(2149426469, 2149426469),
+                tcp::OptionData::Timestamps(2_149_426_469, 2_149_426_469),
             ],
         };
 
@@ -303,7 +289,7 @@ mod tests {
 
     #[test]
     fn test_ipv4_ipv6_tcp() {
-        let hex_actual = "01 00 01 00 00 00 1A 43 20 00 01 00 08 00 45 00 00 81 2A 50 00 00 10 29 46 CB 8B 12 19 21 51 83 43 83 60 04 40 E8 00 45 06 3F 20 01 06 38 09 02 00 01 02 01 02 FF FE E2 75 96 20 02 51 83 43 83 00 00 00 00 00 00 51 83 43 83 00 15 04 02 E5 37 A5 73 62 6B F3 08 50 18 81 60 98 72 00 00 33 33 31 20 47 75 65 73 74 20 6C 6F 67 69 6E 20 6F 6B 2C 20 74 79 70 65 20 79 6F 75 72 20 6E 61 6D 65 20 61 73 20 70 61 73 73 77 6F 72 64 2E 0D 0A".replace(" ", "");
+        let hex_actual = "01 00 01 00 00 00 1A 43 20 00 01 00 08 00 45 00 00 81 2A 50 00 00 10 29 46 CB 8B 12 19 21 51 83 43 83 60 04 40 E8 00 45 06 3F 20 01 06 38 09 02 00 01 02 01 02 FF FE E2 75 96 20 02 51 83 43 83 00 00 00 00 00 00 51 83 43 83 00 15 04 02 E5 37 A5 73 62 6B F3 08 50 18 81 60 98 72 00 00 33 33 31 20 47 75 65 73 74 20 6C 6F 67 69 6E 20 6F 6B 2C 20 74 79 70 65 20 79 6F 75 72 20 6E 61 6D 65 20 61 73 20 70 61 73 73 77 6F 72 64 2E 0D 0A".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -312,23 +298,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -339,9 +320,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -362,9 +342,8 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_ipv6 = match metadata.layers[2].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -381,16 +360,15 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_tcp = match metadata.layers[3].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[3].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 21,
             port_destination: 1026,
-            sequence_number: 0xe537a573,
-            acknowledgement_number: 0x626bf308,
+            sequence_number: 0xe537_a573,
+            acknowledgement_number: 0x626b_f308,
             data_offset: 20,
             reserved: 0,
             flags: tcp::Flags {

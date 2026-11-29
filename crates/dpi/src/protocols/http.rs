@@ -35,19 +35,19 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
 pub fn parse_request<'a>(
     input: &'a [u8], starting_line: &str,
 ) -> IResult<&'a [u8], HTTP> {
-    let mut starting_line_parts = starting_line.splitn(3, " ");
+    let mut starting_line_parts = starting_line.splitn(3, ' ');
     let method = Methods::try_from(
         starting_line_parts
             .next()
-            .ok_or(ParserError::ErrorVerify.to_nom(input))?,
+            .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?,
     )
     .map_err(|_| ParserError::ErrorVerify.to_nom(input))?;
     let target = starting_line_parts
         .next()
-        .ok_or(ParserError::ErrorVerify.to_nom(input))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?;
     let version = starting_line_parts
         .next()
-        .ok_or(ParserError::ErrorVerify.to_nom(input))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?;
 
     let (rest, headers) = parse_headers(input)?;
 
@@ -67,18 +67,18 @@ pub fn parse_request<'a>(
 pub fn parse_response<'a>(
     input: &'a [u8], starting_line: &str,
 ) -> IResult<&'a [u8], HTTP> {
-    let mut starting_line_parts = starting_line.splitn(3, " ");
+    let mut starting_line_parts = starting_line.splitn(3, ' ');
     let version = starting_line_parts
         .next()
-        .ok_or(ParserError::ErrorVerify.to_nom(input))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?;
     let status_code = starting_line_parts
         .next()
-        .ok_or(ParserError::ErrorVerify.to_nom(input))?
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?
         .parse::<u16>()
         .map_err(|_| ParserError::ErrorVerify.to_nom(input))?;
     let reason_phrase = starting_line_parts
         .next()
-        .ok_or(ParserError::ErrorVerify.to_nom(input))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(input))?;
 
     let (rest, headers) = parse_headers(input)?;
 
@@ -175,13 +175,13 @@ fn parse_chunked(input: &[u8]) -> IResult<&[u8], Vec<u8>> {
     }
 }
 
-pub fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
+pub const fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
     const PORT: u16 = 80;
 
     port_source == PORT || port_destination == PORT
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HTTP {
     Request(HTTPRequest),
     Response(HTTPResponse),
@@ -189,7 +189,7 @@ pub enum HTTP {
 
 pub type Header = (String, String);
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HTTPRequest {
     pub method: Methods,
     pub target: String,
@@ -198,7 +198,7 @@ pub struct HTTPRequest {
     pub body: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HTTPResponse {
     pub version: String,
     pub status_code: u16,
@@ -207,7 +207,7 @@ pub struct HTTPResponse {
     pub body: Vec<u8>,
 }
 
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Methods {
     GET,
     POST,
@@ -240,7 +240,7 @@ impl TryFrom<&str> for Methods {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum HttpDto {
     Request(HTTPRequestDto),
     Response(HTTPResponseDto),
@@ -255,7 +255,7 @@ impl From<HTTP> for HttpDto {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HTTPRequestDto {
     pub method: Methods,
     pub target: String,
@@ -272,7 +272,7 @@ impl From<HTTPRequest> for HTTPRequestDto {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HTTPResponseDto {
     pub status_code: u16,
     pub reason: String,
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn test_http_request() {
-        let hex_actual = "00 1F F3 3C E1 13 F8 1E DF E5 84 3A 08 00 45 00 02 09 C7 2A 40 00 40 06 2D 58 AC 10 0B 0C D8 22 B5 2D FC 45 00 50 E8 B7 30 BC EC B9 A3 7A 80 18 FF FF 1A 7E 00 00 01 01 08 0A 1A 7D 84 38 AA E7 7F C8 47 45 54 20 2F 20 48 54 54 50 2F 31 2E 31 0D 0A 48 6F 73 74 3A 20 73 6C 61 73 68 64 6F 74 2E 6F 72 67 0D 0A 55 73 65 72 2D 41 67 65 6E 74 3A 20 4D 6F 7A 69 6C 6C 61 2F 35 2E 30 20 28 4D 61 63 69 6E 74 6F 73 68 3B 20 55 3B 20 49 6E 74 65 6C 20 4D 61 63 20 4F 53 20 58 20 31 30 2E 36 3B 20 65 6E 2D 55 53 3B 20 72 76 3A 31 2E 39 2E 32 2E 36 29 20 47 65 63 6B 6F 2F 32 30 31 30 30 36 32 35 20 46 69 72 65 66 6F 78 2F 33 2E 36 2E 36 0D 0A 41 63 63 65 70 74 3A 20 74 65 78 74 2F 68 74 6D 6C 2C 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 68 74 6D 6C 2B 78 6D 6C 2C 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 6D 6C 3B 71 3D 30 2E 39 2C 2A 2F 2A 3B 71 3D 30 2E 38 0D 0A 41 63 63 65 70 74 2D 4C 61 6E 67 75 61 67 65 3A 20 65 6E 2D 75 73 2C 65 6E 3B 71 3D 30 2E 35 0D 0A 41 63 63 65 70 74 2D 45 6E 63 6F 64 69 6E 67 3A 20 67 7A 69 70 2C 64 65 66 6C 61 74 65 0D 0A 41 63 63 65 70 74 2D 43 68 61 72 73 65 74 3A 20 49 53 4F 2D 38 38 35 39 2D 31 2C 75 74 66 2D 38 3B 71 3D 30 2E 37 2C 2A 3B 71 3D 30 2E 37 0D 0A 4B 65 65 70 2D 41 6C 69 76 65 3A 20 31 31 35 0D 0A 43 6F 6E 6E 65 63 74 69 6F 6E 3A 20 6B 65 65 70 2D 61 6C 69 76 65 0D 0A 43 6F 6F 6B 69 65 3A 20 5F 5F 75 74 6D 61 3D 39 32 37 33 38 34 37 2E 31 38 36 38 36 30 35 31 37 36 2E 31 31 34 31 33 32 33 37 35 38 2E 31 31 35 31 30 33 39 38 38 34 2E 31 31 36 37 35 38 37 30 32 34 2E 34 0D 0A 43 61 63 68 65 2D 43 6F 6E 74 72 6F 6C 3A 20 6D 61 78 2D 61 67 65 3D 30 0D 0A 0D 0A".replace(" ", "");
+        let hex_actual = "00 1F F3 3C E1 13 F8 1E DF E5 84 3A 08 00 45 00 02 09 C7 2A 40 00 40 06 2D 58 AC 10 0B 0C D8 22 B5 2D FC 45 00 50 E8 B7 30 BC EC B9 A3 7A 80 18 FF FF 1A 7E 00 00 01 01 08 0A 1A 7D 84 38 AA E7 7F C8 47 45 54 20 2F 20 48 54 54 50 2F 31 2E 31 0D 0A 48 6F 73 74 3A 20 73 6C 61 73 68 64 6F 74 2E 6F 72 67 0D 0A 55 73 65 72 2D 41 67 65 6E 74 3A 20 4D 6F 7A 69 6C 6C 61 2F 35 2E 30 20 28 4D 61 63 69 6E 74 6F 73 68 3B 20 55 3B 20 49 6E 74 65 6C 20 4D 61 63 20 4F 53 20 58 20 31 30 2E 36 3B 20 65 6E 2D 55 53 3B 20 72 76 3A 31 2E 39 2E 32 2E 36 29 20 47 65 63 6B 6F 2F 32 30 31 30 30 36 32 35 20 46 69 72 65 66 6F 78 2F 33 2E 36 2E 36 0D 0A 41 63 63 65 70 74 3A 20 74 65 78 74 2F 68 74 6D 6C 2C 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 68 74 6D 6C 2B 78 6D 6C 2C 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 6D 6C 3B 71 3D 30 2E 39 2C 2A 2F 2A 3B 71 3D 30 2E 38 0D 0A 41 63 63 65 70 74 2D 4C 61 6E 67 75 61 67 65 3A 20 65 6E 2D 75 73 2C 65 6E 3B 71 3D 30 2E 35 0D 0A 41 63 63 65 70 74 2D 45 6E 63 6F 64 69 6E 67 3A 20 67 7A 69 70 2C 64 65 66 6C 61 74 65 0D 0A 41 63 63 65 70 74 2D 43 68 61 72 73 65 74 3A 20 49 53 4F 2D 38 38 35 39 2D 31 2C 75 74 66 2D 38 3B 71 3D 30 2E 37 2C 2A 3B 71 3D 30 2E 37 0D 0A 4B 65 65 70 2D 41 6C 69 76 65 3A 20 31 31 35 0D 0A 43 6F 6E 6E 65 63 74 69 6F 6E 3A 20 6B 65 65 70 2D 61 6C 69 76 65 0D 0A 43 6F 6F 6B 69 65 3A 20 5F 5F 75 74 6D 61 3D 39 32 37 33 38 34 37 2E 31 38 36 38 36 30 35 31 37 36 2E 31 31 34 31 33 32 33 37 35 38 2E 31 31 35 31 30 33 39 38 38 34 2E 31 31 36 37 35 38 37 30 32 34 2E 34 0D 0A 43 61 63 68 65 2D 43 6F 6E 74 72 6F 6C 3A 20 6D 61 78 2D 61 67 65 3D 30 0D 0A 0D 0A".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -316,23 +316,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -343,9 +338,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -366,16 +360,15 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 64581,
             port_destination: 80,
-            sequence_number: 0xe8b730bc,
-            acknowledgement_number: 0xecb9a37a,
+            sequence_number: 0xe8b7_30bc,
+            acknowledgement_number: 0xecb9_a37a,
             data_offset: 32,
             reserved: 0,
             flags: tcp::Flags {
@@ -394,15 +387,15 @@ mod tests {
             options: vec![
                 tcp::OptionData::NoOperation,
                 tcp::OptionData::NoOperation,
-                tcp::OptionData::Timestamps(444433464, 2867298248),
+                tcp::OptionData::Timestamps(444_433_464, 2_867_298_248),
             ],
         };
 
         assert_eq!(actual_tcp, expected_tcp);
 
-        let actual_http = match metadata.layers[3].clone() {
-            ProtocolData::HTTP(HTTP::Request(value)) => value,
-            _ => panic!(),
+        let ProtocolData::HTTP(HTTP::Request(actual_http)) = metadata.layers[3].clone()
+        else {
+            panic!()
         };
 
         let expected_http = HTTPRequest {
@@ -429,7 +422,7 @@ mod tests {
 
     #[test]
     fn test_http_response() {
-        let hex_actual = "00 21 70 61 E1 F8 00 90 7F 3E 02 D0 08 00 45 00 00 C0 1F BF 40 00 7E 06 7E 5D AC 10 80 A9 AC 10 85 51 1F 4E E6 8E ED 44 84 44 F8 AA 17 EB 50 19 FF FF 28 1F 00 00 48 54 54 50 2F 31 2E 31 20 32 30 30 20 4F 4B 0D 0A 44 61 74 65 3A 20 54 75 65 2C 20 32 36 20 46 65 62 20 32 30 31 33 20 32 31 3A 35 37 3A 30 35 20 47 4D 54 0D 0A 53 65 72 76 65 72 3A 20 41 70 61 63 68 65 0D 0A 43 6F 6E 6E 65 63 74 69 6F 6E 3A 20 63 6C 6F 73 65 0D 0A 43 6F 6E 74 65 6E 74 2D 4C 65 6E 67 74 68 3A 20 32 0D 0A 43 6F 6E 74 65 6E 74 2D 54 79 70 65 3A 20 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 2D 6D 73 64 6F 77 6E 6C 6F 61 64 0D 0A 0D 0A 4F 4B".replace(" ", "");
+        let hex_actual = "00 21 70 61 E1 F8 00 90 7F 3E 02 D0 08 00 45 00 00 C0 1F BF 40 00 7E 06 7E 5D AC 10 80 A9 AC 10 85 51 1F 4E E6 8E ED 44 84 44 F8 AA 17 EB 50 19 FF FF 28 1F 00 00 48 54 54 50 2F 31 2E 31 20 32 30 30 20 4F 4B 0D 0A 44 61 74 65 3A 20 54 75 65 2C 20 32 36 20 46 65 62 20 32 30 31 33 20 32 31 3A 35 37 3A 30 35 20 47 4D 54 0D 0A 53 65 72 76 65 72 3A 20 41 70 61 63 68 65 0D 0A 43 6F 6E 6E 65 63 74 69 6F 6E 3A 20 63 6C 6F 73 65 0D 0A 43 6F 6E 74 65 6E 74 2D 4C 65 6E 67 74 68 3A 20 32 0D 0A 43 6F 6E 74 65 6E 74 2D 54 79 70 65 3A 20 61 70 70 6C 69 63 61 74 69 6F 6E 2F 78 2D 6D 73 64 6F 77 6E 6C 6F 61 64 0D 0A 0D 0A 4F 4B".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -438,23 +431,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -465,9 +453,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -488,16 +475,15 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 8014,
             port_destination: 59022,
-            sequence_number: 0xed448444,
-            acknowledgement_number: 0xf8aa17eb,
+            sequence_number: 0xed44_8444,
+            acknowledgement_number: 0xf8aa_17eb,
             data_offset: 20,
             reserved: 0,
             flags: tcp::Flags {
@@ -518,9 +504,9 @@ mod tests {
 
         assert_eq!(actual_tcp, expected_tcp);
 
-        let actual_http = match metadata.layers[3].clone() {
-            ProtocolData::HTTP(HTTP::Response(value)) => value,
-            _ => panic!(),
+        let ProtocolData::HTTP(HTTP::Response(actual_http)) = metadata.layers[3].clone()
+        else {
+            panic!()
         };
 
         let expected_http = HTTPResponse {

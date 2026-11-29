@@ -11,7 +11,7 @@ pub struct ProtocolParser {
 }
 
 impl ProtocolParser {
-    pub fn new(link_type: &pcap::Linktype, raw_needed: bool) -> Self {
+    pub const fn new(link_type: pcap::Linktype, raw_needed: bool) -> Self {
         Self {
             raw_needed,
             root: ProtocolId::root(link_type),
@@ -21,17 +21,23 @@ impl ProtocolParser {
     pub fn process(&self, packet: pcap::Packet) -> Option<FrameType> {
         let mut metadata = FrameMetadata::from_header(packet.header);
 
-        if let Some(root_protocol) = &self.root {
+        if let Some(root_protocol) = self.root {
             let result = traversal(root_protocol, &packet, &mut metadata, 0);
             return match result {
                 ProcessResult::Complete => Some(FrameType::Metadata(metadata.into())),
-                ProcessResult::Incomplete => match self.raw_needed {
-                    true => Some(FrameType::Raw(OwnedFrame::from(packet))),
-                    false => Some(FrameType::Metadata(metadata.into())),
+                ProcessResult::Incomplete => {
+                    if self.raw_needed {
+                        Some(FrameType::Raw(OwnedFrame::from(packet)))
+                    } else {
+                        Some(FrameType::Metadata(metadata.into()))
+                    }
                 },
-                ProcessResult::Failed => match self.raw_needed {
-                    true => Some(FrameType::Raw(OwnedFrame::from(packet))),
-                    false => Some(FrameType::Header(metadata.header)),
+                ProcessResult::Failed => {
+                    if self.raw_needed {
+                        Some(FrameType::Raw(OwnedFrame::from(packet)))
+                    } else {
+                        Some(FrameType::Header(metadata.header))
+                    }
                 },
             };
         }
@@ -41,7 +47,7 @@ impl ProtocolParser {
 }
 
 fn traversal(
-    id: &ProtocolId, bytes: &[u8], metadata: &mut FrameMetadata, depth: usize,
+    id: ProtocolId, bytes: &[u8], metadata: &mut FrameMetadata, depth: usize,
 ) -> ProcessResult {
     const MAX_DEPTH: usize = 16;
     if depth > MAX_DEPTH {
@@ -62,7 +68,7 @@ fn traversal(
                 return depth
                     .checked_add(1)
                     .map_or(ProcessResult::Failed, |new_depth| {
-                        traversal(&best, rest, metadata, new_depth)
+                        traversal(best, rest, metadata, new_depth)
                     });
             }
 
@@ -72,15 +78,12 @@ fn traversal(
 
             for id in children {
                 let result = match depth.checked_add(1) {
-                    Some(new_depth) => traversal(&id, rest, metadata, new_depth),
+                    Some(new_depth) => traversal(id, rest, metadata, new_depth),
                     None => return ProcessResult::Failed,
                 };
 
-                match result {
-                    ProcessResult::Complete | ProcessResult::Incomplete => {
-                        return result;
-                    },
-                    ProcessResult::Failed => continue,
+                if !matches!(result, ProcessResult::Failed) {
+                    return result;
                 }
             }
 
@@ -97,7 +100,7 @@ pub fn wire_format(input: &[u8]) -> IResult<&[u8], String> {
         let (rest, len_byte) = be_u8().parse(rest_buffer)?;
         // Null-terminator
         if len_byte == 0 {
-            debug_assert!(rest.is_empty());
+            debug_assert_eq!(rest, []);
             rest_buffer = rest;
             break;
         }
@@ -119,7 +122,7 @@ pub fn wire_format(input: &[u8]) -> IResult<&[u8], String> {
     Ok((rest_buffer, labels.join(".")))
 }
 
-pub fn cast_to_bool(bit: u8) -> Result<bool, ParserError> {
+pub const fn cast_to_bool(bit: u8) -> Result<bool, ParserError> {
     match bit {
         0 => Ok(false),
         1 => Ok(true),
@@ -180,27 +183,33 @@ pub(crate) mod tests {
     }
 
     impl ProtocolParser {
-        pub fn new(link_type: &pcap::Linktype, raw_needed: bool) -> Self {
+        pub fn new(link_type: pcap::Linktype, raw_needed: bool) -> Self {
             Self {
                 raw_needed,
                 root: ProtocolId::root(link_type),
             }
         }
 
-        pub fn process(&self, packet: pcap::Packet) -> Option<FrameType> {
+        pub fn process(&self, packet: &pcap::Packet) -> Option<FrameType> {
             let mut metadata = FrameMetadata::from_header(packet.header);
 
-            if let Some(root_protocol) = &self.root {
-                let result = super::traversal(root_protocol, &packet, &mut metadata, 0);
+            if let Some(root_protocol) = self.root {
+                let result = super::traversal(root_protocol, packet, &mut metadata, 0);
                 return match result {
                     ProcessResult::Complete => Some(FrameType::Metadata(metadata)),
-                    ProcessResult::Incomplete => match self.raw_needed {
-                        true => Some(FrameType::Raw(())),
-                        false => Some(FrameType::Metadata(metadata)),
+                    ProcessResult::Incomplete => {
+                        if self.raw_needed {
+                            Some(FrameType::Raw(()))
+                        } else {
+                            Some(FrameType::Metadata(metadata))
+                        }
                     },
-                    ProcessResult::Failed => match self.raw_needed {
-                        true => Some(FrameType::Raw(())),
-                        false => Some(FrameType::Header(())),
+                    ProcessResult::Failed => {
+                        if self.raw_needed {
+                            Some(FrameType::Raw(()))
+                        } else {
+                            Some(FrameType::Header(()))
+                        }
                     },
                 };
             }

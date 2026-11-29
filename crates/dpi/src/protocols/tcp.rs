@@ -33,18 +33,19 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     // Data Offset is stored in 32bit words. So, we are doing DOffset * 32 / 8 (bits in bytes)
     let data_offset = data_offset
         .checked_mul(4)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
 
     // Already parsed 13 bytes, so doing sub 13.
     let boundary = data_offset
         .checked_sub(13)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))? as usize;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?
+        as usize;
     let payload = rest
         .get(boundary..)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
     let rest = rest
         .get(..boundary)
-        .ok_or(ParserError::ErrorVerify.to_nom(bytes))?;
+        .ok_or_else(|| ParserError::ErrorVerify.to_nom(bytes))?;
 
     // Flags: 8 flags by 1 bit.
     let (rest, flags): (&[u8], TcpFlags) =
@@ -115,7 +116,7 @@ pub fn best_children(metadata: &FrameMetadata) -> Option<ProtocolId> {
     None
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TCP {
     pub port_source: u16,
     pub port_destination: u16,
@@ -130,7 +131,7 @@ pub struct TCP {
     pub options: Vec<OptionData>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TcpDto {
     pub port_source: u16,
     pub port_destination: u16,
@@ -145,7 +146,11 @@ impl From<TCP> for TcpDto {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Fields mirror the protocol header flag bits"
+)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Flags {
     pub congestion_window_reduced: bool,
     pub ecn_echo: bool,
@@ -174,7 +179,7 @@ impl TryFrom<TcpFlags> for Flags {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u8)]
 pub enum OptionId {
     EndOfOptionList = 0,
@@ -262,7 +267,7 @@ impl OptionId {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OptionData {
     EndOfOptionList,
     NoOperation,
@@ -290,7 +295,7 @@ mod tests {
 
     #[test]
     fn test_tcp_with_options() {
-        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 34 94 15 00 00 34 06 11 0F 48 0E D5 66 C0 A8 03 83 00 50 DA 8E B2 61 2D 93 5D 1A BE A5 80 12 16 58 A0 94 00 00 02 04 05 96 01 01 04 02 01 03 03 06".replace(" ", "");
+        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 34 94 15 00 00 34 06 11 0F 48 0E D5 66 C0 A8 03 83 00 50 DA 8E B2 61 2D 93 5D 1A BE A5 80 12 16 58 A0 94 00 00 02 04 05 96 01 01 04 02 01 03 03 06".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -299,23 +304,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -326,9 +326,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -349,16 +348,15 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 80,
             port_destination: 55950,
-            sequence_number: 2992713107,
-            acknowledgement_number: 0x5d1abea5,
+            sequence_number: 2_992_713_107,
+            acknowledgement_number: 0x5d1a_bea5,
             data_offset: 32,
             reserved: 0,
             flags: Flags {
@@ -389,7 +387,7 @@ mod tests {
 
     #[test]
     fn test_tcp_without_options() {
-        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 56 2B 9A 00 00 34 06 79 3B 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 28 1D 18 D9 BD 5F 50 18 00 D5 37 24 00 00 DE A9 06 7D DE 13 B6 78 A0 EA 50 53 29 A3 75 9C 1B B3 B0 3B 4D E5 21 DD 11 D4 75 A8 79 D5 58 B6 9F 6D 32 EA 72 F8 B0 54 C3 2F E9 AF 98 E4".replace(" ", "");
+        let hex_actual = "40 61 86 9A F1 F5 00 1A 8C 15 F9 80 08 00 45 00 00 56 2B 9A 00 00 34 06 79 3B 48 0E D5 93 C0 A8 03 83 01 BB CB B8 EE BA 28 1D 18 D9 BD 5F 50 18 00 D5 37 24 00 00 DE A9 06 7D DE 13 B6 78 A0 EA 50 53 29 A3 75 9C 1B B3 B0 3B 4D E5 21 DD 11 D4 75 A8 79 D5 58 B6 9F 6D 32 EA 72 F8 B0 54 C3 2F E9 AF 98 E4".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -398,23 +396,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -425,9 +418,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv4 = match metadata.layers[1].clone() {
-            ProtocolData::IPv4(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv4(actual_ipv4) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv4 = IPv4 {
@@ -448,16 +440,15 @@ mod tests {
 
         assert_eq!(actual_ipv4, expected_ipv4);
 
-        let actual_tcp = match metadata.layers[2].clone() {
-            ProtocolData::TCP(value) => value,
-            _ => panic!(),
+        let ProtocolData::TCP(actual_tcp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_tcp = TCP {
             port_source: 443,
             port_destination: 52152,
-            sequence_number: 4005177373,
-            acknowledgement_number: 416922975,
+            sequence_number: 4_005_177_373,
+            acknowledgement_number: 416_922_975,
             data_offset: 20,
             reserved: 0,
             flags: Flags {

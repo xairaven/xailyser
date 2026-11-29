@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PortInfo {
     pub port: Port,
     pub service_name: String,
@@ -15,16 +15,17 @@ pub type Port = u16;
 pub type PortServiceTable = HashMap<Port, Vec<PortInfo>>;
 
 pub fn read_database(path: PathBuf) -> io::Result<PortServiceTable> {
-    let file = std::fs::File::open(path)?;
-    let mut reader = csv::ReaderBuilder::new().from_reader(io::BufReader::new(file));
-
-    let mut map = PortServiceTable::new();
-
     const CSV_FIELDS: usize = 12;
     const INDEX_SERVICE: usize = 0;
     const INDEX_PORT: usize = 1;
     const INDEX_TRANSPORT_PROTOCOL: usize = 2;
     const INDEX_DESCRIPTION: usize = 3;
+
+    let file = std::fs::File::open(path)?;
+    let mut reader = csv::ReaderBuilder::new().from_reader(io::BufReader::new(file));
+
+    let mut map = PortServiceTable::new();
+
     for result in reader.records() {
         let record = result?;
         debug_assert_eq!(record.len(), CSV_FIELDS);
@@ -64,7 +65,10 @@ mod tests {
     use super::*;
     use std::sync::LazyLock;
 
-    const PATH: &str = "../resources/iana-port-service-database.csv";
+    const PATH: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../resources/iana-port-service-database.csv"
+    );
     static TABLE: LazyLock<PortServiceTable> =
         LazyLock::new(|| read_database(PathBuf::from(PATH)).unwrap());
 

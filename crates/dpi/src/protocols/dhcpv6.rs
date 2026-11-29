@@ -24,9 +24,9 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     let (rest, transaction_id) = take(TRANSACTION_ID_LENGTH_BYTES).parse(rest)?;
     let transaction_id = <&[u8; TRANSACTION_ID_LENGTH_BYTES]>::try_from(transaction_id)
         .map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
-    let transaction_id = ((transaction_id[0] as u32) << 16)
-        | ((transaction_id[1] as u32) << 8)
-        | (transaction_id[2] as u32);
+    let transaction_id = (u32::from(transaction_id[0]) << 16)
+        | (u32::from(transaction_id[1]) << 8)
+        | u32::from(transaction_id[2]);
 
     let mut options: Vec<OptionData> = Vec::new();
     let mut rest_buffer = rest;
@@ -46,7 +46,7 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     Finish::finish(Ok((empty, ProtocolData::DHCPv6(protocol))))
 }
 
-pub fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
+pub const fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
     const SERVER_PORT: u16 = 547;
     const CLIENT_PORT: u16 = 546;
 
@@ -56,14 +56,14 @@ pub fn is_protocol_default(port_source: u16, port_destination: u16) -> bool {
         || port_destination == CLIENT_PORT
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DHCPv6 {
     pub message_type: MessageType,
     pub transaction_id: u32,
     pub options: Vec<OptionData>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive)]
 #[repr(u16)]
 pub enum Options {
     ClientIdentifier = 1,
@@ -170,7 +170,7 @@ impl Options {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum OptionData {
     ClientIdentifier(Vec<u8>),
     ServerIdentifier(Vec<u8>),
@@ -194,7 +194,7 @@ pub enum OptionData {
     },
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DHCPv6Dto {
     pub message_type: MessageType,
 }
@@ -207,7 +207,9 @@ impl From<DHCPv6> for DHCPv6Dto {
     }
 }
 
-#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, TryFromPrimitive)]
+#[derive(
+    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
+)]
 #[repr(u8)]
 pub enum MessageType {
     Solicit = 1,
@@ -254,7 +256,7 @@ mod tests {
 
     #[test]
     fn test_dhcpv6() {
-        let hex_actual = "33 33 00 01 00 02 7C E9 D3 7C D3 9B 86 DD 60 00 00 00 00 6A 11 01 FE 80 00 00 00 00 00 00 B5 6E 75 8F D6 E2 B7 9E FF 02 00 00 00 00 00 00 00 00 00 00 00 01 00 02 02 22 02 23 00 6A E6 A9 01 76 31 13 00 08 00 02 01 2C 00 01 00 0E 00 01 00 01 16 2B 8C FE 00 21 70 63 3A E9 00 03 00 0C 17 7C E9 D3 00 00 00 00 00 00 00 00 00 27 00 14 00 06 4A 44 54 31 33 33 06 6A 61 61 6C 61 6D 03 6E 65 74 00 00 10 00 0E 00 00 01 37 00 08 4D 53 46 54 20 35 2E 30 00 06 00 08 00 18 00 17 00 11 00 27".replace(" ", "");
+        let hex_actual = "33 33 00 01 00 02 7C E9 D3 7C D3 9B 86 DD 60 00 00 00 00 6A 11 01 FE 80 00 00 00 00 00 00 B5 6E 75 8F D6 E2 B7 9E FF 02 00 00 00 00 00 00 00 00 00 00 00 01 00 02 02 22 02 23 00 6A E6 A9 01 76 31 13 00 08 00 02 01 2C 00 01 00 0E 00 01 00 01 16 2B 8C FE 00 21 70 63 3A E9 00 03 00 0C 17 7C E9 D3 00 00 00 00 00 00 00 00 00 27 00 14 00 06 4A 44 54 31 33 33 06 6A 61 61 6C 61 6D 03 6E 65 74 00 00 10 00 0E 00 00 01 37 00 08 4D 53 46 54 20 35 2E 30 00 06 00 08 00 18 00 17 00 11 00 27".replace(' ', "");
         let frame = hex::decode(hex_actual).unwrap();
         let header = FrameHeader {
             tv_sec: 0,
@@ -263,23 +265,18 @@ mod tests {
             len: 0,
         };
 
-        let parser = ProtocolParser::new(&pcap::Linktype(1), false);
+        let parser = ProtocolParser::new(pcap::Linktype(1), false);
         let packet = pcap::Packet {
             header: &pcap::PacketHeader::from(&header),
             data: &frame,
         };
-        let result = parser.process(packet);
-        let metadata = match result {
-            Some(value) => match value {
-                FrameType::Metadata(value) => value,
-                _ => panic!(),
-            },
-            None => panic!(),
+        let result = parser.process(&packet);
+        let Some(FrameType::Metadata(metadata)) = result else {
+            panic!()
         };
 
-        let actual_ethernet = match metadata.layers[0].clone() {
-            ProtocolData::Ethernet(value) => value,
-            _ => panic!(),
+        let ProtocolData::Ethernet(actual_ethernet) = metadata.layers[0].clone() else {
+            panic!()
         };
 
         let expected_ethernet = Ethernet {
@@ -290,9 +287,8 @@ mod tests {
 
         assert_eq!(actual_ethernet, expected_ethernet);
 
-        let actual_ipv6 = match metadata.layers[1].clone() {
-            ProtocolData::IPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::IPv6(actual_ipv6) = metadata.layers[1].clone() else {
+            panic!()
         };
 
         let expected_ipv6 = IPv6 {
@@ -308,9 +304,8 @@ mod tests {
 
         assert_eq!(actual_ipv6, expected_ipv6);
 
-        let actual_udp = match metadata.layers[2].clone() {
-            ProtocolData::UDP(value) => value,
-            _ => panic!(),
+        let ProtocolData::UDP(actual_udp) = metadata.layers[2].clone() else {
+            panic!()
         };
 
         let expected_udp = UDP {
@@ -322,14 +317,13 @@ mod tests {
 
         assert_eq!(actual_udp, expected_udp);
 
-        let actual_dhcp = match metadata.layers[3].clone() {
-            ProtocolData::DHCPv6(value) => value,
-            _ => panic!(),
+        let ProtocolData::DHCPv6(actual_dhcp) = metadata.layers[3].clone() else {
+            panic!()
         };
 
         let expected_dhcp = DHCPv6 {
             message_type: MessageType::Solicit,
-            transaction_id: 0x763113,
+            transaction_id: 0x0076_3113,
             options: vec![
                 OptionData::ElapsedTime(300),
                 OptionData::ClientIdentifier(vec![
@@ -337,7 +331,7 @@ mod tests {
                     0x63, 0x3a, 0xe9,
                 ]),
                 OptionData::IANA {
-                    id: 0x177ce9d3,
+                    id: 0x177c_e9d3,
                     client_server_contact_seconds: 0,
                     client_any_server_contact_seconds: 0,
                     options: vec![],
