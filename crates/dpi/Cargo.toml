@@ -1,0 +1,32 @@
+[package]
+name = "dpi"
+description = "DPI library for xailyser"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+categories.workspace = true
+keywords.workspace = true
+readme.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+csv = "1.4.0"
+libc = "0.2.190"
+num_enum = { version = "0.7.6", features = ["complex-expressions"] }
+nom = "8.0.0"
+radix-tree = "0.2.0"
+
+hex.workspace = true
+pcap.workspace = true
+serde.workspace = true
+strum.workspace = true
+strum_macros.workspace = true
+thiserror.workspace = true

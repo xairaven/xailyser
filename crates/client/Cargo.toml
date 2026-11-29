@@ -1,0 +1,48 @@
+[package]
+name = "client"
+description = "GUI Client for xailyser"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+categories.workspace = true
+keywords.workspace = true
+readme.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+egui = "0.31.1"
+egui-aesthetix = { git="https://github.com/thebashpotato/egui-aesthetix.git", rev="c26c1dd543819fc46bfebe4cb1f42ee84ed14416", features = ["all_themes"]}
+egui_plot = "0.32.1"
+eframe = { version = "0.31.1", default-features = false, features = [
+    "default_fonts",
+    "glow",
+    "wayland",
+] }
+http = "1.5.0"
+semver = "1.0.28"
+rand = "0.10.3"
+rfd = "0.17.2"
+rust-i18n = "4.2.4"
+
+chrono.workspace = true
+common.workspace = true
+crossbeam.workspace = true
+dpi.workspace = true
+fern.workspace = true
+log.workspace = true
+pcap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+strum.workspace = true
+strum_macros.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tungstenite.workspace = true

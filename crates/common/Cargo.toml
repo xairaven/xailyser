@@ -1,0 +1,30 @@
+[package]
+name = "common"
+description = "Library with common functionality to xailyser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+categories.workspace = true
+keywords.workspace = true
+readme.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+directories = "6.0.0"
+flate2 = { version = "1.1.10", features = ["zlib-rs"], default-features = false }
+sha2 = "0.11.1"
+
+chrono.workspace = true
+dpi.workspace = true
+crossbeam.workspace = true
+hex.workspace = true
+log.workspace = true
+serde.workspace = true
+thiserror.workspace = true

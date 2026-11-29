@@ -1,22 +1,53 @@
 [workspace]
-resolver = "2"
+resolver = "3"
+members = ["crates/*"]
 
-members = [
-    "client",
-    "server",
+[workspace.package]
+version = "1.0.1"
+edition = "2024"
+rust-version = "1.100.1"
+authors = ["Oleksandr Kovalov <oleksandr.kovalov.work@gmail.com>"]
+publish = false
 
-    "common",
-    "dpi",
-]
+categories = ["network-programming"]
+keywords = ["networking", "routers", "monitoring"]
+
+readme = "README.md"
+license = "GPL-3"
+repository = "https://github.com/xairaven/xailyser"
 
 [profile.release]
-codegen-units = 1
 lto = true
 opt-level = 3
 panic = "abort"
 strip = "symbols"
 
+[workspace.dependencies]
+common = { path = "crates/common" }
+dpi = { path = "crates/dpi" }
+
+chrono = "0.4.45"
+crossbeam = "0.8.5"
+fern = "0.7.1"
+hex = "0.4.3"
+log = "0.4.35"
+pcap = "2.5.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+strum = "0.28.0"
+strum_macros = "0.28.0"
+thiserror = "2.0.21"
+toml = "1.1.8"
+tungstenite = "0.30.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_doc_comments = "allow"
+
 [workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
 expect_used = "deny"
 panic = "deny"
 unwrap_used = "deny"
@@ -25,6 +56,10 @@ collapsible_if = "warn"
 collapsible_else_if = "warn"
 collapsible_match = "warn"
 collapsible_str_replace = "warn"
+indexing_slicing = "deny"
 
-[workspace.lints.rust]
-unsafe_code = "deny"
+allow_attributes_without_reason = "warn"
+inconsistent_struct_constructor = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+similar_names = "allow"
