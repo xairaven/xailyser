@@ -21,10 +21,11 @@ impl ThroughputSettings {
         }
     }
 
+    const GRID_COLUMNS: u8 = 4;
+
     pub fn show(&mut self, ui: &mut egui::Ui, ctx: &mut Context) {
         self.heading(ui);
 
-        const GRID_COLUMNS: usize = 4;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -35,9 +36,9 @@ impl ThroughputSettings {
                         spacing::with_temp_y(ui, spacing::GRID, |ui| {
                             Grid::new("Status.ThroughputSettings.Grid")
                                 .striped(false)
-                                .num_columns(GRID_COLUMNS)
+                                .num_columns(usize::from(Self::GRID_COLUMNS))
                                 .show(ui, |ui| {
-                                    self.save_client_config_view(ui, ctx);
+                                    Self::save_client_config_view(ui, ctx);
                                     ui.end_row();
 
                                     self.display_period_view(ui, ctx);
@@ -54,28 +55,23 @@ impl ThroughputSettings {
 
     pub fn heading(&mut self, ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
-        ui.columns(2, |columns| {
-            const LEFT_COLUMN: usize = 0;
-            const RIGHT_COLUMN: usize = 1;
-            columns[LEFT_COLUMN].vertical(|ui| {
+        ui.columns_const(|[left, right]| {
+            left.vertical(|ui| {
                 ui.heading(
                     RichText::new(format!("📊 {}", t!("Tab.ThroughputSettings.Header")))
                         .size(styles::heading::HUGE),
                 );
             });
 
-            columns[RIGHT_COLUMN].with_layout(
-                egui::Layout::right_to_left(egui::Align::Min),
-                |ui| {
-                    if ui.button("✖").clicked() {
-                        self.close();
-                    }
-                },
-            );
+            right.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui.button("✖").clicked() {
+                    self.close();
+                }
+            });
         });
     }
 
-    fn save_client_config_view(&self, ui: &mut egui::Ui, ctx: &mut Context) {
+    fn save_client_config_view(ui: &mut egui::Ui, ctx: &mut Context) {
         ui.add(egui::Label::new(styles::heading::normal(&t!(
             "Tab.ThroughputSettings.Label.SaveConfig"
         ))))
@@ -87,7 +83,7 @@ impl ThroughputSettings {
             ctx.config.plot_speed_units = ctx.client_settings.plot.units.clone();
 
             match ctx.config.save_to_file() {
-                Ok(_) => {
+                Ok(()) => {
                     log::info!("Plot Settings: Successfully saved client config.");
                     MessageModal::info(&t!("Message.Success.ClientConfigSaved"))
                         .try_send_by(&ctx.modals_tx);
@@ -162,15 +158,15 @@ impl ThroughputSettings {
         }
     }
 
-    pub fn is_opened(&self) -> bool {
+    pub const fn is_opened(&self) -> bool {
         self.is_opened
     }
 
-    pub fn open(&mut self) {
+    pub const fn open(&mut self) {
         self.is_opened = true;
     }
 
-    pub fn close(&mut self) {
+    pub const fn close(&mut self) {
         self.is_opened = false;
     }
 }

@@ -2,9 +2,10 @@ use crate::config::Config;
 use crate::net::NetStorage;
 use crate::net::device::DeviceStorage;
 use crate::net::heartbeat::Heartbeat;
+use crate::net::inspector::InspectorStorage;
 use crate::net::lookup::Lookup;
 use crate::net::raw::RawStorage;
-use crate::net::speed::PlotSettings;
+use crate::net::speed::{PlotSettings, SpeedData};
 use crate::profiles::ProfilesStorage;
 use crate::ui::modals::Modal;
 use crate::ui::styles::themes;
@@ -70,20 +71,20 @@ impl Context {
                 unparsed_frames_drop: config.unparsed_frames_drop,
                 unparsed_frames_threshold: config.unparsed_frames_threshold,
             },
-            settings_server: Default::default(),
-            heartbeat: Default::default(),
+            settings_server: ServerSettings::default(),
+            heartbeat: Heartbeat::default(),
             net_storage: NetStorage {
                 devices: DeviceStorage::from_file().unwrap_or_default(),
-                inspector: Default::default(),
+                inspector: InspectorStorage::default(),
                 lookup,
                 raw: RawStorage::new(config.unparsed_frames_threshold),
-                speed: Default::default(),
+                speed: SpeedData::default(),
             },
 
             config,
             profiles_storage: ProfilesStorage::from_file().unwrap_or_default(),
 
-            shutdown_flag: Arc::new(Default::default()),
+            shutdown_flag: Arc::new(AtomicBool::default()),
 
             modals_tx,
             modals_rx,
@@ -109,23 +110,23 @@ impl Context {
 
         let new_context = Self {
             client_settings: self.client_settings.clone(),
-            settings_server: Default::default(),
-            heartbeat: Default::default(),
+            settings_server: ServerSettings::default(),
+            heartbeat: Heartbeat::default(),
             net_storage: NetStorage {
                 devices: DeviceStorage {
-                    list: Default::default(),
+                    list: Vec::default(),
                     aliases: self.net_storage.devices.aliases.clone(),
                 },
-                inspector: Default::default(),
+                inspector: InspectorStorage::default(),
                 lookup: self.net_storage.lookup.clone(),
                 raw: RawStorage::new(self.config.unparsed_frames_threshold),
-                speed: Default::default(),
+                speed: SpeedData::default(),
             },
 
             config: self.config.clone(),
             profiles_storage,
 
-            shutdown_flag: Arc::new(Default::default()),
+            shutdown_flag: Arc::new(AtomicBool::default()),
 
             modals_tx,
             modals_rx,
@@ -141,6 +142,10 @@ impl Context {
     }
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Independent settings toggles"
+)]
 #[derive(Default)]
 pub struct ServerSettings {
     pub compression_active: bool,

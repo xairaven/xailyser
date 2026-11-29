@@ -42,7 +42,7 @@ impl InspectorStorage {
         }
     }
 
-    pub fn records_captured(&self, protocol: &ProtocolsRegistered) -> usize {
+    pub const fn records_captured(&self, protocol: &ProtocolsRegistered) -> usize {
         match protocol {
             ProtocolsRegistered::Arp => self.arp.len(),
             ProtocolsRegistered::DHCPv4 => self.dhcpv4.len(),

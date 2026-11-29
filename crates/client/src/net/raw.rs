@@ -10,7 +10,7 @@ pub struct RawStorage {
 impl RawStorage {
     pub fn new(threshold: Option<usize>) -> Self {
         Self {
-            vec: Default::default(),
+            vec: VecDeque::default(),
             threshold,
         }
     }
@@ -24,7 +24,7 @@ impl RawStorage {
         }
     }
 
-    pub fn set_threshold(&mut self, threshold: Option<usize>) {
+    pub const fn set_threshold(&mut self, threshold: Option<usize>) {
         self.threshold = threshold;
     }
 

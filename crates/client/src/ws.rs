@@ -54,7 +54,9 @@ pub fn connect(
         Ok(value) => {
             let result = stream.send(value);
             match result {
-                Ok(_) => log::info!("WS-Stream: Sent connection server settings request"),
+                Ok(()) => {
+                    log::info!("WS-Stream: Sent connection server settings request");
+                },
                 Err(_) => {
                     log::error!("WS-Stream: Failed to send connection settings request.");
                 },
@@ -135,9 +137,10 @@ impl WsHandler {
             log::error!("WS-Stream: Can't send message. Error: {err}");
         }
 
-        match self.compression {
-            true => self.handle_binary_compressed(msg),
-            false => self.handle_text_uncompressed(&msg),
+        if self.compression {
+            self.handle_binary_compressed(msg);
+        } else {
+            self.handle_text_uncompressed(&msg);
         }
 
         Ok(())
@@ -254,7 +257,7 @@ impl WsError {
                 tungstenite::Error::Http(response) => match response.status() {
                     StatusCode::UNAUTHORIZED => {
                         if let Some(body) =
-                            Self::response_body_bytes_to_str(response.body())
+                            Self::response_body_bytes_to_str(response.body().as_deref())
                         {
                             return Some(format!(
                                 "{}: {}",
@@ -269,7 +272,7 @@ impl WsError {
                     },
                     StatusCode::PRECONDITION_FAILED => {
                         if let Some(body) =
-                            Self::response_body_bytes_to_str(response.body())
+                            Self::response_body_bytes_to_str(response.body().as_deref())
                         {
                             return Some(format!(
                                 "{}: {}",
@@ -284,7 +287,7 @@ impl WsError {
                     },
                     StatusCode::BAD_REQUEST => {
                         if let Some(body) =
-                            Self::response_body_bytes_to_str(response.body())
+                            Self::response_body_bytes_to_str(response.body().as_deref())
                         {
                             return Some(format!(
                                 "{}: {}",
@@ -308,9 +311,8 @@ impl WsError {
         }
     }
 
-    fn response_body_bytes_to_str(body: &Option<Vec<u8>>) -> Option<&str> {
-        body.as_ref()
-            .map_or(None, |body_bytes| std::str::from_utf8(body_bytes).ok())
+    fn response_body_bytes_to_str(body: Option<&[u8]>) -> Option<&str> {
+        body.and_then(|body_bytes| std::str::from_utf8(body_bytes).ok())
     }
 }
 

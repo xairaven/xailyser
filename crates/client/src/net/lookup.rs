@@ -27,8 +27,8 @@ impl Lookup {
         })
     }
 
-    pub fn find_port(&self, port: &u16) -> Option<&Vec<PortInfo>> {
-        self.port_service.get(port)
+    pub fn find_port(&self, port: u16) -> Option<&Vec<PortInfo>> {
+        self.port_service.get(&port)
     }
 
     pub fn find_vendor(&self, mac: &MacAddress) -> Option<Vendor> {

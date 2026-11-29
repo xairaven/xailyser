@@ -127,8 +127,8 @@ impl App {
             }
         }
 
-        closed_modals.iter().for_each(|index| {
+        for index in &closed_modals {
             self.modals.remove(*index);
-        });
+        }
     }
 }

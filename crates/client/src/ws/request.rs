@@ -2,7 +2,7 @@ use common::compression::compress;
 use common::messages::Request;
 use tungstenite::protocol::CloseFrame;
 use tungstenite::protocol::frame::coding::CloseCode;
-use tungstenite::{Bytes, Message};
+use tungstenite::{Bytes, Message, Utf8Bytes};
 
 #[derive(Debug)]
 pub enum UiClientRequest {
@@ -29,7 +29,7 @@ impl UiClientRequest {
             Self::CloseConnection => {
                 let message = Message::Close(Some(CloseFrame {
                     code: CloseCode::Normal,
-                    reason: Default::default(),
+                    reason: Utf8Bytes::default(),
                 }));
                 Ok(message)
             },

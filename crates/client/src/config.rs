@@ -36,7 +36,7 @@ impl Default for Config {
             language: Language::English,
             log_format: logging::DEFAULT_FORMAT.to_string(),
             log_level: LevelFilter::Info,
-            parsed_frames_limit: Some(100000),
+            parsed_frames_limit: Some(100_000),
             plot_display_window_seconds: 10,
             plot_speed_units: SpeedUnitPerSecond::Kilobytes,
             theme: themes::Preference::default(),
@@ -55,7 +55,7 @@ impl Serialize for Config {
         let mut state = serializer.serialize_struct("Config", 3)?;
         state.serialize_field("compression", &self.compression)?;
         state.serialize_field("language", &self.language.to_string())?;
-        state.serialize_field("log_format", &self.log_format.to_string())?;
+        state.serialize_field("log_format", &self.log_format.clone())?;
         state.serialize_field("log_level", &self.log_level.to_string())?;
         let limit = self
             .parsed_frames_limit
@@ -145,7 +145,7 @@ impl ConfigDto {
             .map_err(|_| ConfigError::UnknownSpeedUnits)?,
             sync_delay_seconds: self.sync_delay_seconds,
             theme: themes::Preference::from_str(self.theme.to_ascii_lowercase().trim())
-                .map_err(|_| ConfigError::UnknownTheme)?,
+                .map_err(|()| ConfigError::UnknownTheme)?,
             unparsed_frames_drop: self.unparsed_frames_drop,
             unparsed_frames_threshold: usize::from_str(&self.unparsed_frames_threshold)
                 .ok(),
@@ -189,7 +189,7 @@ impl ConfigError {
     }
 }
 
-#[derive(Clone, Debug, Display, EnumIter, EnumString, PartialEq)]
+#[derive(Clone, Debug, Display, EnumIter, EnumString, PartialEq, Eq)]
 pub enum Language {
     #[strum(serialize = "English")]
     English,

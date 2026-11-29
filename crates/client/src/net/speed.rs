@@ -71,24 +71,21 @@ impl SpeedData {
     }
 
     pub fn throughput_iter(&self) -> impl Iterator<Item = [f64; 2]> {
-        self.bucket_throughput
-            .iter()
-            .enumerate()
-            .map(|(i, value)| [i as f64, *value])
+        (0_u32..)
+            .zip(&self.bucket_throughput)
+            .map(|(i, value)| [f64::from(i), *value])
     }
 
     pub fn send_iter(&self) -> impl Iterator<Item = [f64; 2]> {
-        self.bucket_send
-            .iter()
-            .enumerate()
-            .map(|(i, value)| [i as f64, *value])
+        (0_u32..)
+            .zip(&self.bucket_send)
+            .map(|(i, value)| [f64::from(i), *value])
     }
 
     pub fn receive_iter(&self) -> impl Iterator<Item = [f64; 2]> {
-        self.bucket_receive
-            .iter()
-            .enumerate()
-            .map(|(i, value)| [i as f64, *value])
+        (0_u32..)
+            .zip(&self.bucket_receive)
+            .map(|(i, value)| [f64::from(i), *value])
     }
 
     pub fn peak_throughput(&self) -> f64 {
@@ -127,8 +124,8 @@ impl SpeedData {
                 continue;
             };
 
-            if second < seconds_max {
-                bucket[second] += settings.units.value(sample.captured_bytes as f64);
+            if let Some(slot) = bucket.get_mut(second) {
+                *slot += settings.units.value(f64::from(sample.captured_bytes));
             }
         }
     }
@@ -139,7 +136,7 @@ pub struct PlotSettings {
     pub units: SpeedUnitPerSecond,
 }
 
-#[derive(Debug, Clone, EnumIter, PartialEq)]
+#[derive(Debug, Clone, EnumIter, PartialEq, Eq)]
 pub enum SpeedUnitPerSecond {
     Bits,
     Bytes,
@@ -214,7 +211,7 @@ pub enum SampleDirection {
 impl Sample {
     fn is_outdated(&self, now: DateTime<Local>, settings: &ClientSettings) -> bool {
         (now - self.time_captured).num_seconds()
-            > settings.plot.display_window_seconds as i64
+            > i64::from(settings.plot.display_window_seconds)
     }
 }
 
@@ -225,7 +222,11 @@ impl TryFrom<&FrameHeader> for Sample {
         Ok(Self {
             captured_bytes: header.caplen,
             time_captured: Local
-                .timestamp_opt(header.tv_sec, header.tv_usec as u32)
+                .timestamp_opt(
+                    header.tv_sec,
+                    u32::try_from(header.tv_usec)
+                        .map_err(|_| Self::Error::FailedToConvertCapturedTime)?,
+                )
                 .single()
                 .ok_or(Self::Error::FailedToConvertCapturedTime)?,
         })

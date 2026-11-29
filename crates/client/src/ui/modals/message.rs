@@ -55,7 +55,7 @@ impl MessageModal {
         self
     }
 
-    pub fn with_width(mut self, width: f32) -> Self {
+    pub const fn with_width(mut self, width: f32) -> Self {
         self.modal_fields.width = width;
         self
     }

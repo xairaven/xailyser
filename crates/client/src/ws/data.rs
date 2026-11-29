@@ -12,6 +12,10 @@ use dpi::protocols::udp::UdpDto;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use thiserror::Error;
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "Single dispatch over all protocol layers"
+)]
 pub fn metadata(
     ctx: &mut Context, metadata: FrameMetadataDto,
 ) -> Result<(), ProcessingError> {
@@ -35,8 +39,8 @@ pub fn metadata(
         ipv6: None,
     };
 
-    let limit = &ctx.client_settings.parsed_frames_limit;
-    let frames_len = &ctx.net_storage.inspector.ethernet.len();
+    let limit = ctx.client_settings.parsed_frames_limit;
+    let frames_len = ctx.net_storage.inspector.ethernet.len();
 
     let mut device: Option<LocalDevice> = None;
     for layer in metadata.layers.into_iter().skip(1) {
@@ -187,12 +191,12 @@ pub fn metadata(
     // Adding info if device exists, adding device if not
     if let Some(mut template) = device {
         if let Some(device) = ctx.net_storage.devices.find_by_mac(&template.mac) {
-            for ip in template.ip.iter() {
+            for ip in &template.ip {
                 if !device.ip.contains(ip) {
                     device.ip.push(*ip);
                 }
             }
-            for ip in template.ipv6.iter() {
+            for ip in &template.ipv6 {
                 if !device.ipv6.contains(ip) {
                     device.ipv6.push(*ip);
                 }
@@ -268,13 +272,13 @@ pub struct PortDto {
 
 impl PortDto {
     pub fn find_app(ports: (u16, u16), lookup: &Lookup, protocol: ProtocolId) -> String {
-        if let Some(info_vec) = lookup.find_port(&ports.0)
+        if let Some(info_vec) = lookup.find_port(ports.0)
             && let Some(app) = Self::find_app_by_protocol(info_vec, protocol)
         {
             return app;
         }
 
-        if let Some(info_vec) = lookup.find_port(&ports.1)
+        if let Some(info_vec) = lookup.find_port(ports.1)
             && let Some(app) = Self::find_app_by_protocol(info_vec, protocol)
         {
             return app;
@@ -318,12 +322,8 @@ impl PortDto {
     }
 }
 
-fn push_value<T>(vec: &mut Vec<T>, value: T, limit: &Option<usize>, frames_len: &usize) {
-    if let Some(limit) = limit {
-        if frames_len < limit {
-            vec.push(value);
-        }
-    } else {
+fn push_value<T>(vec: &mut Vec<T>, value: T, limit: Option<usize>, frames_len: usize) {
+    if limit.is_none_or(|limit| frames_len < limit) {
         vec.push(value);
     }
 }

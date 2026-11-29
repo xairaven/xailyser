@@ -1,8 +1,8 @@
 use common::logging::LogError;
 use log::LevelFilter;
 
-pub fn setup(log_level: &LevelFilter, format: String) -> Result<(), LogError> {
-    if log_level.eq(&LevelFilter::Off) {
+pub fn setup(log_level: LevelFilter, format: String) -> Result<(), LogError> {
+    if log_level == LevelFilter::Off {
         return Ok(());
     }
 
@@ -10,7 +10,7 @@ pub fn setup(log_level: &LevelFilter, format: String) -> Result<(), LogError> {
     let file = fern::log_file(file_name).map_err(LogError::IOError)?;
 
     fern::Dispatch::new()
-        .level(*log_level)
+        .level(log_level)
         .format(move |out, message, record| {
             let formatted = common::logging::parse_format(&format, message, record);
 
@@ -21,7 +21,7 @@ pub fn setup(log_level: &LevelFilter, format: String) -> Result<(), LogError> {
         .map_err(LogError::SetLoggerError)
 }
 
-pub fn localize_log_level(log_level: &LevelFilter) -> String {
+pub fn localize_log_level(log_level: LevelFilter) -> String {
     match log_level {
         LevelFilter::Off => t!("Logging.Level.Off").to_string(),
         LevelFilter::Error => t!("Logging.Level.Error").to_string(),

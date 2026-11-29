@@ -55,13 +55,13 @@ impl Modal for ProfileModal {
 
         ui.add_space(16.0);
 
-        ui.columns(2, |columns| {
-            columns[0].vertical_centered_justified(|ui| {
+        ui.columns_const(|[left, right]| {
+            left.vertical_centered_justified(|ui| {
                 if ui.button(t!("Button.Save")).clicked() {
                     self.save(ctx);
                 }
             });
-            columns[1].vertical_centered_justified(|ui| {
+            right.vertical_centered_justified(|ui| {
                 if ui.button(t!("Button.Close")).clicked() {
                     self.close();
                 }
@@ -82,7 +82,7 @@ impl ProfileModal {
     pub fn operation_add() -> Self {
         Self {
             title: String::new(),
-            auth: Default::default(),
+            auth: AuthFields::default(),
 
             modal: ModalFields::default()
                 .with_title(format!("➕ {}", t!("Modal.Title.AddProfile")))
@@ -131,8 +131,8 @@ impl ProfileModal {
                 ctx.profiles_storage.profiles.push(profile);
             },
             ProfileOperationMode::Edit(index) => {
-                debug_assert!(ctx.profiles_storage.profiles.len() > index);
-                if ctx.profiles_storage.profiles.len() <= index {
+                let Some(slot) = ctx.profiles_storage.profiles.get_mut(index) else {
+                    debug_assert!(false, "Profile index out of bounds: {index}");
                     let _ =
                         ctx.modals_tx
                             .try_send(Box::new(MessageModal::error(&format!(
@@ -140,8 +140,8 @@ impl ProfileModal {
                                 t!("Modal.Error.FailedEditProfile")
                             ))));
                     return;
-                }
-                ctx.profiles_storage.profiles[index] = profile;
+                };
+                *slot = profile;
             },
         }
 

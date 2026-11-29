@@ -19,10 +19,11 @@ pub struct SettingsServerTab {
 }
 
 impl SettingsServerTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, ctx: &Context) {
-        self.tab_heading(ui);
+    const GRID_COLUMNS: u8 = 4;
 
-        const GRID_COLUMNS: usize = 4;
+    pub fn show(&mut self, ui: &mut egui::Ui, ctx: &Context) {
+        Self::tab_heading(ui);
+
         let available_width = ui.available_width();
 
         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -32,8 +33,8 @@ impl SettingsServerTab {
                 |ui| {
                     Grid::new("Settings.Grid")
                         .striped(false)
-                        .min_col_width(available_width / GRID_COLUMNS as f32)
-                        .num_columns(GRID_COLUMNS)
+                        .min_col_width(available_width / f32::from(Self::GRID_COLUMNS))
+                        .num_columns(usize::from(Self::GRID_COLUMNS))
                         .show(ui, |ui| {
                             self.request_settings_view(ui, ctx);
                             ui.end_row();
@@ -60,7 +61,7 @@ impl SettingsServerTab {
         });
     }
 
-    fn tab_heading(&self, ui: &mut egui::Ui) {
+    fn tab_heading(ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
         ui.heading(
             RichText::new(Tab::ServerSettings.to_string().as_str())
@@ -126,11 +127,7 @@ impl SettingsServerTab {
         ))))
         .on_hover_text(t!("Tab.SettingsServer.Note.RestartServer"));
 
-        if !self.reboot_confirm {
-            if ui.button(t!("Button.Apply")).clicked() {
-                self.reboot_confirm = true;
-            }
-        } else {
+        if self.reboot_confirm {
             if ui.button(t!("Button.Confirm")).clicked() {
                 self.reboot_confirm = false;
                 self.reboot_requested = true;
@@ -148,6 +145,8 @@ impl SettingsServerTab {
             if ui.button(t!("Button.Cancel")).clicked() {
                 self.reboot_confirm = false;
             }
+        } else if ui.button(t!("Button.Apply")).clicked() {
+            self.reboot_confirm = true;
         }
     }
 
@@ -202,8 +201,8 @@ impl SettingsServerTab {
                                 RichText::new(
                                     ctx.settings_server
                                         .interface_active
-                                        .as_ref()
-                                        .unwrap_or(&t!("Text.None").to_string()),
+                                        .clone()
+                                        .unwrap_or_else(|| t!("Text.None").to_string()),
                                 )
                                 .strong(),
                             );
@@ -258,7 +257,12 @@ impl SettingsServerTab {
 
                 ui.add_space(16.0);
 
-                if !ctx.settings_server.interfaces_available.is_empty() {
+                if ctx.settings_server.interfaces_available.is_empty() {
+                    ui.label(format!(
+                        "{}:\t—",
+                        t!("Tab.SettingsServer.Label.Interfaces.Available")
+                    ));
+                } else {
                     ui.label(format!(
                         "{}:",
                         t!("Tab.SettingsServer.Label.Interfaces.Available")
@@ -266,15 +270,10 @@ impl SettingsServerTab {
                     ui.vertical_centered_justified(|ui| {
                         for interface in &ctx.settings_server.interfaces_available {
                             if ui.button(RichText::new(interface).monospace()).clicked() {
-                                self.interface_current = Some(interface.to_string());
+                                self.interface_current = Some(interface.clone());
                             }
                         }
                     });
-                } else {
-                    ui.label(format!(
-                        "{}:\t—",
-                        "Tab.SettingsServer.Label.Interfaces.Available"
-                    ));
                 }
             },
         );

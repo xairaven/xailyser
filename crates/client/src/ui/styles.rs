@@ -41,7 +41,7 @@ pub mod space {
 pub mod spacing {
     pub const GRID: f32 = 20.0;
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "Spacing helper kept for future layouts")]
     pub fn with_temp<R>(
         ui: &mut egui::Ui, temp_spacing: egui::Vec2, f: impl FnOnce(&mut egui::Ui) -> R,
     ) -> R {
@@ -55,7 +55,7 @@ pub mod spacing {
         result
     }
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "Spacing helper kept for future layouts")]
     pub fn with_temp_x<R>(
         ui: &mut egui::Ui, temp_spacing: f32, f: impl FnOnce(&mut egui::Ui) -> R,
     ) -> R {
@@ -69,7 +69,7 @@ pub mod spacing {
         result
     }
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "Spacing helper kept for future layouts")]
     pub fn with_temp_y<R>(
         ui: &mut egui::Ui, temp_spacing: f32, f: impl FnOnce(&mut egui::Ui) -> R,
     ) -> R {
@@ -140,7 +140,7 @@ pub mod themes {
     }
 
     impl Preference {
-        pub fn title(&self) -> &'static str {
+        pub const fn title(self) -> &'static str {
             match self {
                 Self::StandardDark => "Standard Dark",
                 Self::StandardLight => "Standard Light",

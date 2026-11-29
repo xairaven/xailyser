@@ -9,25 +9,29 @@ use strum::IntoEnumIterator;
 pub struct StatsTab;
 
 impl StatsTab {
+    #[allow(
+        clippy::unused_self,
+        reason = "Same `show` interface as the other tabs"
+    )]
     pub fn show(&self, ui: &mut egui::Ui, ctx: &Context) {
-        self.tab_heading(ui);
+        Self::tab_heading(ui);
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.columns(2, |column| {
-                    column[0].vertical(|ui| {
-                        self.protocols_view(ui, ctx);
+                ui.columns_const(|[left, right]| {
+                    left.vertical(|ui| {
+                        Self::protocols_view(ui, ctx);
                     });
 
-                    column[1].vertical(|ui| {
-                        self.main_statistics_view(ui, ctx);
+                    right.vertical(|ui| {
+                        Self::main_statistics_view(ui, ctx);
                     });
                 });
             });
     }
 
-    fn main_statistics_view(&self, ui: &mut egui::Ui, ctx: &Context) {
+    fn main_statistics_view(ui: &mut egui::Ui, ctx: &Context) {
         ui.heading(format!("{}.", t!("Tab.Stats.Main.Header")));
         Grid::new("StatsMain")
             .striped(false)
@@ -63,7 +67,7 @@ impl StatsTab {
             });
     }
 
-    fn protocols_view(&self, ui: &mut egui::Ui, ctx: &Context) {
+    fn protocols_view(ui: &mut egui::Ui, ctx: &Context) {
         ui.heading(format!("{}:", t!("Tab.Stats.Protocols.Header")));
         Grid::new("Stats.Protocols.Grid")
             .striped(false)
@@ -80,7 +84,7 @@ impl StatsTab {
             });
     }
 
-    fn tab_heading(&self, ui: &mut egui::Ui) {
+    fn tab_heading(ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
         ui.heading(
             RichText::new(Tab::Stats.to_string().as_str()).size(styles::heading::HUGE),

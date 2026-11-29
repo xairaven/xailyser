@@ -31,7 +31,7 @@ pub struct RootComponent {
 impl RootComponent {
     pub fn new(ctx: &Context) -> Self {
         Self {
-            active_tab: Default::default(),
+            active_tab: Tab::default(),
 
             tabs: [
                 (Tab::Status, Tab::Status.to_string()),
@@ -49,16 +49,17 @@ impl RootComponent {
             logout_requested: false,
 
             status_tab: StatusTab::new(ctx),
-            inspector_tab: Default::default(),
-            stats_tab: Default::default(),
+            inspector_tab: InspectorTab::default(),
+            stats_tab: StatsTab,
             settings_client_tab: SettingsClientTab::new(ctx),
-            settings_server_tab: Default::default(),
-            about_tab: Default::default(),
+            settings_server_tab: SettingsServerTab::default(),
+            about_tab: AboutTab::default(),
         }
     }
 }
 
 impl RootComponent {
+    #[allow(clippy::too_many_lines, reason = "Top-level UI layout")]
     pub fn show(&mut self, ui: &egui::Ui, ctx: &mut Context) {
         let theme = ctx.client_settings.theme.into_aesthetix_theme();
 
@@ -183,7 +184,7 @@ impl RootComponent {
             });
     }
 
-    pub fn logout_requested(&self) -> bool {
+    pub const fn logout_requested(&self) -> bool {
         self.logout_requested
     }
 

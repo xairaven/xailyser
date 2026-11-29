@@ -29,7 +29,7 @@ impl AuthComponent {
         Self {
             net_thread: None,
 
-            connection_profiles_component: Default::default(),
+            connection_profiles_component: ConnectionProfilesComponent::default(),
             pre_auth_settings_component: PreAuthClientSettingsComponent::new(ctx),
 
             authenticated: false,
@@ -37,7 +37,7 @@ impl AuthComponent {
         }
     }
 
-    pub fn authenticated(&self) -> bool {
+    pub const fn authenticated(&self) -> bool {
         self.authenticated
     }
 
@@ -56,11 +56,8 @@ impl AuthComponent {
 
         let window_height = ui.available_size().y;
 
-        ui.columns(3, |columns| {
-            const MAIN_COLUMN: usize = 1;
-            const RIGHT_COLUMN: usize = 2;
-
-            columns[MAIN_COLUMN].vertical_centered(|ui| {
+        ui.columns_const(|[_, main, right]| {
+            main.vertical_centered(|ui| {
                 ui.add_space(window_height / 6.0);
 
                 ui.vertical_centered_justified(|ui| {
@@ -118,25 +115,22 @@ impl AuthComponent {
                 });
             });
 
-            columns[RIGHT_COLUMN].with_layout(
-                egui::Layout::right_to_left(egui::Align::Min),
-                |ui| {
-                    if ui
-                        .button("⚙")
-                        .on_hover_text(t!("Component.Auth.Hover.ClientSettings"))
-                        .clicked()
-                    {
-                        self.pre_auth_settings_component.open();
-                    }
-                    if ui
-                        .button("☎")
-                        .on_hover_text(t!("Component.Auth.Hover.ConnectionProfiles"))
-                        .clicked()
-                    {
-                        self.connection_profiles_component.open();
-                    }
-                },
-            );
+            right.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui
+                    .button("⚙")
+                    .on_hover_text(t!("Component.Auth.Hover.ClientSettings"))
+                    .clicked()
+                {
+                    self.pre_auth_settings_component.open();
+                }
+                if ui
+                    .button("☎")
+                    .on_hover_text(t!("Component.Auth.Hover.ConnectionProfiles"))
+                    .clicked()
+                {
+                    self.connection_profiles_component.open();
+                }
+            });
         });
     }
 

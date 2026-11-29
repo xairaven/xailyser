@@ -8,6 +8,7 @@ extern crate rust_i18n;
 rust_i18n::i18n!("locales", fallback = "English");
 
 use crate::config::Config;
+use std::fmt::Write as _;
 
 fn main() {
     // Reading config
@@ -16,7 +17,7 @@ fn main() {
         Err(err) => {
             let mut message = format!("Config initialization failed. Error: {err}.");
             if let Some(additional_info) = err.additional_info() {
-                message.push_str(&format!(" Additional_info: {additional_info}"));
+                let _ = write!(message, " Additional_info: {additional_info}");
             }
             eprintln!("{message}");
             std::process::exit(1);
@@ -27,10 +28,10 @@ fn main() {
     rust_i18n::set_locale(&config.language.to_string());
 
     // Logging setup
-    logging::setup(&config.log_level, config.log_format.clone()).unwrap_or_else(|err| {
+    logging::setup(config.log_level, config.log_format.clone()).unwrap_or_else(|err| {
         let mut message = format!("Logger initialization failed. Error: {err}.");
         if let Some(additional_info) = err.additional_info() {
-            message.push_str(&format!(" Additional_info: {additional_info}"));
+            let _ = write!(message, " Additional_info: {additional_info}");
         }
         println!("{message}");
         std::process::exit(1);

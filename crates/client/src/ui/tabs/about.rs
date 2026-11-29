@@ -18,8 +18,8 @@ impl Default for AboutTab {
                     major: 0,
                     minor: 0,
                     patch: 1,
-                    pre: Default::default(),
-                    build: Default::default(),
+                    pre: semver::Prerelease::EMPTY,
+                    build: semver::BuildMetadata::EMPTY,
                 },
             ),
         }
@@ -28,7 +28,7 @@ impl Default for AboutTab {
 
 impl AboutTab {
     pub fn show(&self, ui: &mut egui::Ui, ctx: &Context) {
-        self.tab_heading(ui);
+        Self::tab_heading(ui);
 
         let theme = ctx.client_settings.theme.into_aesthetix_theme();
 
@@ -59,7 +59,7 @@ impl AboutTab {
         });
     }
 
-    fn tab_heading(&self, ui: &mut egui::Ui) {
+    fn tab_heading(ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
         ui.heading(
             RichText::new(Tab::About.to_string().as_str()).size(styles::heading::HUGE),

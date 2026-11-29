@@ -7,6 +7,7 @@ use crate::ui::modals::message::MessageModal;
 use crate::ui::styles;
 use crate::ui::tabs::Tab;
 use egui::{Grid, RichText, ScrollArea};
+use std::fmt::Write as _;
 
 pub struct StatusTab {
     throughput_settings: ThroughputSettings,
@@ -33,42 +34,37 @@ impl StatusTab {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    self.plot_view(ui, ctx);
+                    Self::plot_view(ui, ctx);
                 });
-                self.current_peak_stats_view(ui, ctx);
-                self.pcap_save_view(ui, ctx);
-                self.devices_view(ui, ctx);
+                Self::current_peak_stats_view(ui, ctx);
+                Self::pcap_save_view(ui, ctx);
+                Self::devices_view(ui, ctx);
             });
     }
 
     pub fn tab_heading(&mut self, ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
-        ui.columns(2, |columns| {
-            const LEFT_COLUMN: usize = 0;
-            const RIGHT_COLUMN: usize = 1;
-            columns[LEFT_COLUMN].vertical(|ui| {
+        ui.columns_const(|[left, right]| {
+            left.vertical(|ui| {
                 ui.heading(
                     RichText::new(Tab::Status.to_string().as_str())
                         .size(styles::heading::HUGE),
                 );
             });
 
-            columns[RIGHT_COLUMN].with_layout(
-                egui::Layout::right_to_left(egui::Align::Min),
-                |ui| {
-                    if ui
-                        .button("⚙")
-                        .on_hover_text(t!("Tab.Status.Hover.PlotSettings"))
-                        .clicked()
-                    {
-                        self.throughput_settings.open();
-                    }
-                },
-            );
+            right.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui
+                    .button("⚙")
+                    .on_hover_text(t!("Tab.Status.Hover.PlotSettings"))
+                    .clicked()
+                {
+                    self.throughput_settings.open();
+                }
+            });
         });
     }
 
-    fn plot_view(&self, ui: &mut egui::Ui, ctx: &mut Context) {
+    fn plot_view(ui: &mut egui::Ui, ctx: &mut Context) {
         use egui_plot::Legend;
         use egui_plot::Line;
         use egui_plot::Plot;
@@ -98,7 +94,7 @@ impl StatusTab {
             .allow_zoom(false)
             .default_x_bounds(
                 0.0,
-                ctx.client_settings.plot.display_window_seconds as f64 + 1.0,
+                f64::from(ctx.client_settings.plot.display_window_seconds) + 1.0,
             )
             .x_axis_label(format!(
                 "{}, {}",
@@ -118,7 +114,7 @@ impl StatusTab {
             });
     }
 
-    fn current_peak_stats_view(&self, ui: &mut egui::Ui, ctx: &Context) {
+    fn current_peak_stats_view(ui: &mut egui::Ui, ctx: &Context) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
             ui.label(format!(
                 "⬆ {}: {:.2}",
@@ -143,7 +139,7 @@ impl StatusTab {
         });
     }
 
-    fn pcap_save_view(&self, ui: &mut egui::Ui, ctx: &mut Context) {
+    fn pcap_save_view(ui: &mut egui::Ui, ctx: &mut Context) {
         if !ctx.net_storage.raw.is_empty() {
             Grid::new("UnparsedFramesControls")
                 .num_columns(3)
@@ -171,7 +167,7 @@ impl StatusTab {
                         {
                             MessageModal::error(&format!(
                                 "{}: {}",
-                                &t!("Error.Pcap"),
+                                t!("Error.Pcap"),
                                 err
                             ))
                             .try_send_by(&ctx.modals_tx);
@@ -184,16 +180,16 @@ impl StatusTab {
         }
     }
 
-    fn devices_view(&self, ui: &mut egui::Ui, ctx: &Context) {
-        ui.columns(2, |columns| {
-            columns[0].horizontal(|ui| {
+    fn devices_view(ui: &mut egui::Ui, ctx: &Context) {
+        ui.columns_const(|[left, right]| {
+            left.horizontal(|ui| {
                 ui.heading(format!("{}:", t!("Tab.Status.Devices.Heading")));
                 if ctx.net_storage.devices.list.is_empty() {
                     ui.label(t!("Tab.Status.Devices.Empty"));
                 }
             });
 
-            columns[1].with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            right.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 if ui
                     .button(t!("Tab.Status.Devices.Button.SaveAliases"))
                     .clicked()
@@ -208,7 +204,7 @@ impl StatusTab {
                             err
                         );
                         if let Some(additional_info) = err.additional_info() {
-                            text.push_str(&format!("\n{additional_info}"));
+                            let _ = write!(text, "\n{additional_info}");
                         }
                         MessageModal::error(&text)
                     } else {
@@ -225,22 +221,20 @@ impl StatusTab {
 
         ui.vertical_centered_justified(|ui| {
             for (index, device) in ctx.net_storage.devices.list.iter().enumerate() {
-                self.device_view(ui, ctx, device, index + 1);
+                Self::device_view(ui, ctx, device, index + 1);
             }
         });
     }
 
-    fn device_view(
-        &self, ui: &mut egui::Ui, ctx: &Context, device: &LocalDevice, index: usize,
-    ) {
+    fn device_view(ui: &mut egui::Ui, ctx: &Context, device: &LocalDevice, index: usize) {
         let theme = ctx.client_settings.theme.into_aesthetix_theme();
         egui::Frame::group(&egui::Style::default())
             .fill(ui.visuals().extreme_bg_color)
             .inner_margin(theme.margin_style())
             .corner_radius(5.0)
             .show(ui, |ui| {
-                ui.columns(2, |columns| {
-                    columns[0].vertical(|ui| {
+                ui.columns_const(|[left, right]| {
+                    left.vertical(|ui| {
                         if let Some(name) =
                             ctx.net_storage.devices.aliases.get(&device.mac)
                         {
@@ -254,7 +248,7 @@ impl StatusTab {
                         }
                     });
 
-                    columns[1].with_layout(
+                    right.with_layout(
                         egui::Layout::right_to_left(egui::Align::Min),
                         |ui| {
                             if ui
@@ -275,9 +269,7 @@ impl StatusTab {
                         .num_columns(2)
                         .striped(false)
                         .show(ui, |ui| {
-                            ui.label(
-                                format!("{}:", t!("Tab.Status.Devices.Device.MAC"),),
-                            );
+                            ui.label(format!("{}:", t!("Tab.Status.Devices.Device.MAC")));
                             ui.label(device.mac.to_string());
                             ui.end_row();
 
@@ -291,7 +283,7 @@ impl StatusTab {
                                 device
                                     .ip
                                     .iter()
-                                    .map(|ip| ip.to_string())
+                                    .map(std::string::ToString::to_string)
                                     .collect::<Vec<_>>()
                                     .join(", ")
                             });
@@ -307,7 +299,7 @@ impl StatusTab {
                                 device
                                     .ipv6
                                     .iter()
-                                    .map(|ip| ip.to_string())
+                                    .map(std::string::ToString::to_string)
                                     .collect::<Vec<_>>()
                                     .join(", ")
                             });
@@ -317,16 +309,13 @@ impl StatusTab {
                                 "{}:",
                                 t!("Tab.Status.Devices.Device.Vendor")
                             ));
-                            ui.label(
-                                device
-                                    .vendor
-                                    .as_ref()
-                                    .map(|vendor| vendor.full.clone())
-                                    .unwrap_or(
-                                        t!("Tab.Status.Devices.Device.Vendor.Unknown")
-                                            .to_string(),
-                                    ),
-                            );
+                            ui.label(device.vendor.as_ref().map_or_else(
+                                || {
+                                    t!("Tab.Status.Devices.Device.Vendor.Unknown")
+                                        .to_string()
+                                },
+                                |vendor| vendor.full.clone(),
+                            ));
                             ui.end_row();
                         });
                 });

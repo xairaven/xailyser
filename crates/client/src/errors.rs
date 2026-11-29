@@ -13,6 +13,10 @@ pub enum FileError {
 }
 
 impl FileError {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "Same signature as other error types"
+    )]
     pub fn additional_info(&self) -> Option<String> {
         match self {
             Self::IO(err) => Some(err.to_string()),

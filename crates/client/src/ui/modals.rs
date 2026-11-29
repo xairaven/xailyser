@@ -25,7 +25,7 @@ impl ModalFields {
         self
     }
 
-    pub fn with_width(mut self, width: f32) -> Self {
+    pub const fn with_width(mut self, width: f32) -> Self {
         self.width = width;
         self
     }

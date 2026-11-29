@@ -24,18 +24,15 @@ impl PreAuthClientSettingsComponent {
                     .fill(theme.bg_primary_color_visuals()),
             )
             .show(ui.ctx(), |ui| {
-                ui.columns(3, |columns| {
-                    const MAIN_COLUMN: usize = 1;
-                    const RIGHT_COLUMN: usize = 2;
-
-                    columns[MAIN_COLUMN].vertical_centered(|ui| {
+                ui.columns_const(|[_, main, right]| {
+                    main.vertical_centered(|ui| {
                         ui.heading(
                             RichText::new(format!("⚙ {}", t!("Tabs.ClientSettings")))
                                 .size(25.0),
                         );
                     });
 
-                    columns[RIGHT_COLUMN].with_layout(
+                    right.with_layout(
                         egui::Layout::right_to_left(egui::Align::Min),
                         |ui| {
                             if ui.button("✖").clicked() {
@@ -62,15 +59,15 @@ impl PreAuthClientSettingsComponent {
         self.tab = SettingsClientTab::new(ctx);
     }
 
-    pub fn is_opened(&self) -> bool {
+    pub const fn is_opened(&self) -> bool {
         self.is_opened
     }
 
-    pub fn open(&mut self) {
+    pub const fn open(&mut self) {
         self.is_opened = true;
     }
 
-    pub fn close(&mut self) {
+    pub const fn close(&mut self) {
         self.is_opened = false;
     }
 }

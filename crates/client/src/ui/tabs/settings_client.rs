@@ -10,6 +10,10 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use strum::IntoEnumIterator;
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Independent settings toggles"
+)]
 pub struct SettingsClientTab {
     // Fields that taking effect after logout
     compression: bool,
@@ -108,7 +112,7 @@ impl SettingsClientTab {
 
 impl SettingsClientTab {
     pub fn show_with_header(&mut self, ui: &mut egui::Ui, ctx: &mut Context) {
-        self.tab_heading(ui);
+        Self::tab_heading(ui);
 
         self.show_content(ui, ctx);
     }
@@ -128,7 +132,7 @@ impl SettingsClientTab {
                                 .striped(false)
                                 .num_columns(GRID_COLUMNS)
                                 .show(ui, |ui| {
-                                    for (_, view) in VIEWS.iter() {
+                                    for view in VIEWS.values() {
                                         view(self, ui, ctx);
                                         ui.end_row();
                                     }
@@ -139,7 +143,7 @@ impl SettingsClientTab {
             });
     }
 
-    fn tab_heading(&self, ui: &mut egui::Ui) {
+    fn tab_heading(ui: &mut egui::Ui) {
         ui.add_space(styles::space::TAB);
         ui.heading(
             RichText::new(Tab::ClientSettings.to_string().as_str())
@@ -147,7 +151,7 @@ impl SettingsClientTab {
         );
     }
 
-    fn option_to_setting(is_enabled: bool, amount: usize) -> Option<usize> {
+    const fn option_to_setting(is_enabled: bool, amount: usize) -> Option<usize> {
         if is_enabled { Some(amount) } else { None }
     }
 }
@@ -179,7 +183,7 @@ fn save_client_config_view(
             ctx.client_settings.unparsed_frames_threshold;
 
         match ctx.config.save_to_file() {
-            Ok(_) => {
+            Ok(()) => {
                 log::info!("Client Settings: Successfully saved client config.");
                 MessageModal::info(&t!("Message.Success.ClientConfigSaved"))
                     .try_send_by(&ctx.modals_tx);
@@ -279,14 +283,14 @@ fn logs_format_view(tab: &mut SettingsClientTab, ui: &mut egui::Ui, ctx: &mut Co
             "Client Settings: Log Format changed to {}",
             tab.log_format_choice
         );
-        ctx.config.log_format = tab.log_format_choice.clone();
+        ctx.config.log_format.clone_from(&tab.log_format_choice);
     }
 
     if ui
         .add_enabled(not_applied, egui::Button::new("🔙"))
         .clicked()
     {
-        tab.log_format_choice = ctx.config.log_format.clone();
+        tab.log_format_choice.clone_from(&ctx.config.log_format);
     }
 }
 
@@ -299,13 +303,13 @@ fn logs_level_view(tab: &mut SettingsClientTab, ui: &mut egui::Ui, ctx: &mut Con
 
     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
         egui::ComboBox::from_id_salt("Settings.Client.Log.Level.ComboBox")
-            .selected_text(logging::localize_log_level(&tab.log_level_choice))
+            .selected_text(logging::localize_log_level(tab.log_level_choice))
             .show_ui(ui, |ui| {
                 for level_filter in LevelFilter::iter() {
                     ui.selectable_value(
                         &mut tab.log_level_choice,
                         level_filter,
-                        logging::localize_log_level(&level_filter),
+                        logging::localize_log_level(level_filter),
                     );
                 }
             });

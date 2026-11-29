@@ -155,6 +155,7 @@ impl InspectorTab {
         );
     }
 
+    #[allow(clippy::too_many_lines, reason = "DNS view renders many header fields")]
     pub fn dns_view(&mut self, ui: &mut egui::Ui, ctx: &mut Context) {
         let storage = &mut ctx.net_storage.inspector.dns;
         if self.clear_pages_buttons(ui, storage) {
@@ -194,9 +195,10 @@ impl InspectorTab {
 
                                 ui.label(packet.message_type.to_string());
                                 ui.label(packet.operation_code.to_string());
-                                match packet.authoritative_answer {
-                                    true => ui.label("+"),
-                                    false => ui.label("-"),
+                                if packet.authoritative_answer {
+                                    ui.label("+")
+                                } else {
+                                    ui.label("-")
                                 };
                                 ui.label(packet.response_code.to_string());
                                 ui.end_row();
@@ -232,7 +234,7 @@ impl InspectorTab {
                                         packet.question_section.iter().enumerate()
                                     {
                                         ui.label((index + 1).to_string());
-                                        ui.label(question.name.to_string());
+                                        ui.label(question.name.clone());
                                         ui.label(question.entry_type.to_string());
                                         ui.label(question.class.to_string());
                                         ui.end_row();
@@ -302,7 +304,7 @@ impl InspectorTab {
 
                     for (index, record) in section.iter().enumerate() {
                         ui.label((index + 1).to_string());
-                        ui.label(record.name.to_string());
+                        ui.label(record.name.clone());
                         ui.label(record.record_type.to_string());
                         ui.label(record.class.to_string());
                         ui.label(record.time_to_live.to_string());
@@ -402,11 +404,11 @@ impl InspectorTab {
                                 match packet {
                                     HttpDto::Request(request) => {
                                         ui.label(request.method.to_string());
-                                        ui.label(request.target.to_string());
+                                        ui.label(request.target.clone());
                                     },
                                     HttpDto::Response(response) => {
                                         ui.label(response.status_code.to_string());
-                                        ui.label(response.reason.to_string());
+                                        ui.label(response.reason.clone());
                                     },
                                 }
                                 ui.label(source_ip);
@@ -645,25 +647,20 @@ impl InspectorTab {
     fn tab_heading(&mut self, ui: &mut egui::Ui, ctx: &mut Context) {
         ui.add_space(styles::space::TAB);
 
-        ui.columns(3, |columns| {
-            const LEFT_COLUMN: usize = 0;
-            const RIGHT_COLUMN: usize = 2;
-            columns[LEFT_COLUMN].horizontal_wrapped(|ui| {
+        ui.columns_const(|[left, _, right]| {
+            left.horizontal_wrapped(|ui| {
                 ui.heading(
                     RichText::new(Tab::Inspector.to_string().as_str())
                         .size(styles::heading::HUGE),
                 );
             });
 
-            columns[RIGHT_COLUMN].with_layout(
-                egui::Layout::right_to_left(egui::Align::Min),
-                |ui| {
-                    if ui.button(t!("Button.Clear")).clicked() {
-                        ctx.net_storage.inspector.clear();
-                        self.page = 1;
-                    }
-                },
-            );
+            right.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui.button(t!("Button.Clear")).clicked() {
+                    ctx.net_storage.inspector.clear();
+                    self.page = 1;
+                }
+            });
         });
     }
 
@@ -698,57 +695,23 @@ impl InspectorTab {
             });
 
             // Clear button or empty label
-            if !storage.is_empty() {
-                let total_pages = self.total_pages(storage.len());
+            if storage.is_empty() {
+                ui.label(RichText::new(t!("Tab.Inspector.Label.Empty")).italics());
+            } else {
+                let total_pages = Self::total_pages(storage.len());
 
-                const LEFT_FAR: isize = -5;
-                const LEFT: isize = -1;
-                const RIGHT: isize = 1;
-                const RIGHT_FAR: isize = 5;
-                if ui
-                    .add_enabled(
-                        Self::can_go_to_page(self.page, LEFT_FAR, total_pages),
-                        egui::Button::new("⏪"),
-                    )
-                    .clicked()
-                {
-                    self.page = (self.page as isize + LEFT_FAR) as usize;
-                }
-                if ui
-                    .add_enabled(
-                        Self::can_go_to_page(self.page, LEFT, total_pages),
-                        egui::Button::new("◀"),
-                    )
-                    .clicked()
-                {
-                    self.page = (self.page as isize + LEFT) as usize;
+                for (delta, label) in [(-5, "⏪"), (-1, "◀")] {
+                    self.page_button(ui, delta, label, total_pages);
                 }
                 ui.label(format!("Page {} of {} total", self.page, total_pages));
-                if ui
-                    .add_enabled(
-                        Self::can_go_to_page(self.page, RIGHT, total_pages),
-                        egui::Button::new("▶"),
-                    )
-                    .clicked()
-                {
-                    self.page = (self.page as isize + RIGHT) as usize;
-                }
-                if ui
-                    .add_enabled(
-                        Self::can_go_to_page(self.page, RIGHT_FAR, total_pages),
-                        egui::Button::new("⏩"),
-                    )
-                    .clicked()
-                {
-                    self.page = (self.page as isize + RIGHT_FAR) as usize;
+                for (delta, label) in [(1, "▶"), (5, "⏩")] {
+                    self.page_button(ui, delta, label, total_pages);
                 }
                 if ui.button(t!("Button.Clear")).clicked() {
                     self.page = 1;
                     storage.clear();
                     to_restart = true;
                 }
-            } else {
-                ui.label(RichText::new(t!("Tab.Inspector.Label.Empty")).italics());
             }
             ui.end_row();
         });
@@ -758,17 +721,28 @@ impl InspectorTab {
 
     const PAGE_SIZE: usize = 100;
     fn page_slice<T>(items: &[T], page: usize) -> &[T] {
-        let start = (page - 1).saturating_mul(Self::PAGE_SIZE);
-        let end = (start + Self::PAGE_SIZE).min(items.len());
-        &items[start..end]
+        let start = page.saturating_sub(1).saturating_mul(Self::PAGE_SIZE);
+        let end = start.saturating_add(Self::PAGE_SIZE).min(items.len());
+        items.get(start..end).unwrap_or_default()
     }
 
-    fn can_go_to_page(current_page: usize, delta: isize, total_pages: usize) -> bool {
-        let target = current_page as isize + delta;
-        (1..=(total_pages as isize)).contains(&target)
+    fn page_button(
+        &mut self, ui: &mut egui::Ui, delta: isize, label: &str, total_pages: usize,
+    ) {
+        let target = self
+            .page
+            .checked_add_signed(delta)
+            .filter(|page| (1..=total_pages).contains(page));
+        if ui
+            .add_enabled(target.is_some(), egui::Button::new(label))
+            .clicked()
+            && let Some(page) = target
+        {
+            self.page = page;
+        }
     }
 
-    fn total_pages(&self, total_items: usize) -> usize {
+    fn total_pages(total_items: usize) -> usize {
         let pages = total_items.div_ceil(Self::PAGE_SIZE);
         usize::max(1, pages)
     }

@@ -29,13 +29,13 @@ impl Modal for DeviceModal {
 
         ui.add_space(16.0);
 
-        ui.columns(2, |columns| {
-            columns[0].vertical_centered_justified(|ui| {
+        ui.columns_const(|[left, right]| {
+            left.vertical_centered_justified(|ui| {
                 if ui.button(t!("Button.Save")).clicked() {
                     self.save(ctx);
                 }
             });
-            columns[1].vertical_centered_justified(|ui| {
+            right.vertical_centered_justified(|ui| {
                 if ui.button(t!("Button.Close")).clicked() {
                     self.close();
                 }

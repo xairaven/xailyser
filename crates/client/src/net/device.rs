@@ -42,7 +42,7 @@ impl DeviceStorage {
                     aliases.insert(mac, value);
                 }
                 Ok(Self {
-                    list: Default::default(),
+                    list: Vec::default(),
                     aliases,
                 })
             },

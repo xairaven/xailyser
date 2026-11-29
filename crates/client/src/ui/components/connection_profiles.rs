@@ -4,6 +4,7 @@ use crate::ui::components::auth::AuthFields;
 use crate::ui::modals::connection_profiles::ProfileModal;
 use crate::ui::modals::message::MessageModal;
 use egui::{CentralPanel, Grid, RichText, ScrollArea, TopBottomPanel};
+use std::fmt::Write as _;
 
 #[derive(Default)]
 pub struct ConnectionProfilesComponent {
@@ -27,12 +28,8 @@ impl ConnectionProfilesComponent {
                     .fill(theme.bg_primary_color_visuals()),
             )
             .show(ui.ctx(), |ui| {
-                ui.columns(3, |columns| {
-                    const LEFT_COLUMN: usize = 0;
-                    const MAIN_COLUMN: usize = 1;
-                    const RIGHT_COLUMN: usize = 2;
-
-                    columns[LEFT_COLUMN].with_layout(
+                ui.columns_const(|[left, main, right]| {
+                    left.with_layout(
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             if ui
@@ -53,12 +50,12 @@ impl ConnectionProfilesComponent {
                                 ))
                                 .clicked()
                             {
-                                self.save_profiles(ctx);
+                                Self::save_profiles(ctx);
                             }
                         },
                     );
 
-                    columns[MAIN_COLUMN].vertical_centered(|ui| {
+                    main.vertical_centered(|ui| {
                         ui.heading(
                             RichText::new(format!(
                                 "{}: {}",
@@ -69,7 +66,7 @@ impl ConnectionProfilesComponent {
                         );
                     });
 
-                    columns[RIGHT_COLUMN].with_layout(
+                    right.with_layout(
                         egui::Layout::right_to_left(egui::Align::Min),
                         |ui| {
                             if ui.button("✖").clicked() {
@@ -127,17 +124,15 @@ impl ConnectionProfilesComponent {
             .corner_radius(5.0)
             .show(ui, |ui| {
                 ui.vertical(|ui| {
-                    ui.columns(3, |columns| {
-                        const LEFT_COLUMN: usize = 0;
-                        const RIGHT_COLUMN: usize = 2;
-                        columns[LEFT_COLUMN].with_layout(
+                    ui.columns_const(|[left, _, right]| {
+                        left.with_layout(
                             egui::Layout::left_to_right(egui::Align::Min),
                             |ui| {
                                 ui.heading(&profile.title);
                             },
                         );
 
-                        columns[RIGHT_COLUMN].with_layout(
+                        right.with_layout(
                             egui::Layout::right_to_left(egui::Align::Min),
                             |ui| {
                                 ui.horizontal(|ui| {
@@ -175,7 +170,7 @@ impl ConnectionProfilesComponent {
                                         *auth_fields = AuthFields {
                                             ip: profile.ip.to_string(),
                                             port: profile.port.to_string(),
-                                            password: profile.password.to_string(),
+                                            password: profile.password.clone(),
                                         };
                                         self.close();
                                     }
@@ -214,19 +209,19 @@ impl ConnectionProfilesComponent {
         ui.add_space(4.0);
     }
 
-    pub fn is_opened(&self) -> bool {
+    pub const fn is_opened(&self) -> bool {
         self.is_opened
     }
 
-    pub fn open(&mut self) {
+    pub const fn open(&mut self) {
         self.is_opened = true;
     }
 
-    pub fn close(&mut self) {
+    pub const fn close(&mut self) {
         self.is_opened = false;
     }
 
-    fn save_profiles(&self, ctx: &Context) {
+    fn save_profiles(ctx: &Context) {
         let modal = if let Err(err) = ctx.profiles_storage.save_to_file() {
             let mut text = format!(
                 "{}\n{}: {}.",
@@ -235,7 +230,7 @@ impl ConnectionProfilesComponent {
                 err
             );
             if let Some(additional_info) = err.additional_info() {
-                text.push_str(&format!("\n{additional_info}"));
+                let _ = write!(text, "\n{additional_info}");
             }
             MessageModal::error(&text)
         } else {
