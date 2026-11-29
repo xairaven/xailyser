@@ -32,7 +32,7 @@ pub fn generate_file_name(title: &str) -> String {
         day = now.day(),
     );
 
-    let title_formatted = title.trim().replace(" ", "-");
+    let title_formatted = title.trim().replace(' ', "-");
     format!("{title_formatted}_{date}.log")
 }
 

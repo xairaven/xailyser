@@ -59,6 +59,10 @@ pub enum ServerError {
     MutexPoisoned,
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Independent settings toggles"
+)]
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ServerSettingsDto {
     pub compression_active: bool,

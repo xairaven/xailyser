@@ -76,7 +76,7 @@ impl<T: Clone> BroadcastChannel<T> {
         }
     }
 
-    pub fn subscribers(&self) -> usize {
+    pub const fn subscribers(&self) -> usize {
         self.senders.len()
     }
 }
