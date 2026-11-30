@@ -74,10 +74,10 @@ pub enum NetworkError {
     #[error("Interface is absent.")]
     NoInterface,
 
-    #[error("Interface error.")]
+    #[error("Interface error: {0}")]
     InterfaceError(#[from] InterfaceError),
 
-    #[error("Pcap library error.")]
+    #[error("Pcap library error: {0}")]
     PcapError(pcap::Error),
 }
 

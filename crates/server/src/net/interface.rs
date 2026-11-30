@@ -57,7 +57,7 @@ pub fn get_capture(
 
 #[derive(Debug, Error)]
 pub enum InterfaceError {
-    #[error("Pcap Library error.")]
+    #[error("Pcap Library error: {0}")]
     PcapError(pcap::Error),
 
     #[error("There are no interfaces with config interface name.")]
