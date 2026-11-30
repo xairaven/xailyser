@@ -2,13 +2,12 @@ use crate::protocols::ethernet::mac::{MacAddress, Vendor};
 use radix_tree::{Node, Radix};
 use std::io;
 use std::io::BufRead;
-use std::path::PathBuf;
 
 pub type OuiRadixTree = Node<char, Vendor>;
 
-pub fn read_database(path: PathBuf) -> io::Result<(OuiRadixTree, usize)> {
-    let file = std::fs::File::open(path)?;
-    let reader = io::BufReader::new(file);
+/// Reads the OUI database (e.g. a file or embedded bytes).
+pub fn read_database(source: impl io::Read) -> io::Result<(OuiRadixTree, usize)> {
+    let reader = io::BufReader::new(source);
 
     let mut tree: OuiRadixTree = Node {
         path: vec![],
@@ -91,7 +90,7 @@ mod tests {
         "/../../resources/oui-database.txt"
     );
     static TREE: LazyLock<OuiRadixTree> =
-        LazyLock::new(|| read_database(PathBuf::from(PATH)).unwrap().0);
+        LazyLock::new(|| read_database(std::fs::File::open(PATH).unwrap()).unwrap().0);
 
     #[test]
     fn test_mac_24() {

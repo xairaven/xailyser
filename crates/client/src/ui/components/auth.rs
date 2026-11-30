@@ -152,8 +152,7 @@ impl AuthComponent {
                         ws_handler.send_receive_messages();
                     })
                     .unwrap_or_else(|err| {
-                        log::error!("Failed to spawn WS thread: {err}");
-                        std::process::exit(1);
+                        crate::errors::fatal(&format!("Failed to spawn WS thread: {err}"))
                     });
 
                 self.net_thread = Some(handle);

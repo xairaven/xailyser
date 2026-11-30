@@ -33,7 +33,7 @@ fn main() {
         if let Some(additional_info) = err.additional_info() {
             let _ = write!(message, " Additional_info: {additional_info}");
         }
-        println!("{message}");
+        eprintln!("{message}");
         std::process::exit(1);
     });
 
@@ -41,10 +41,7 @@ fn main() {
     log::info!("Config loaded: {config:#?}");
     log::info!("Logger initialized.");
 
-    ui::start(config).unwrap_or_else(|err| {
-        log::error!("{err}");
-        std::process::exit(1);
-    });
+    ui::start(config).unwrap_or_else(|err| errors::fatal(&format!("UI error: {err}")));
 }
 
 mod config;

@@ -58,8 +58,6 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           tar -czvf ${{env.PROJECT_NAME}}-client-v${{ github.ref_name }}-ubuntu.tar.gz \
-            -C crates/client assets locales \
-            -C ../.. resources \
             -C target/release client
           tar -czvf ${{env.PROJECT_NAME}}-server-v${{ github.ref_name }}-ubuntu.tar.gz \
             -C scripts start.sh \
@@ -69,8 +67,6 @@ jobs:
         if: matrix.os == 'macos-latest'
         run: |
           tar -czvf ${{env.PROJECT_NAME}}-client-v${{ github.ref_name }}-macos.tar.gz \
-            -C crates/client assets locales \
-            -C ../.. resources \
             -C target/release client
           tar -czvf ${{env.PROJECT_NAME}}-server-v${{ github.ref_name }}-macos.tar.gz \
             -C scripts start.sh \
@@ -80,8 +76,6 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: |
           tar acvf ${{env.PROJECT_NAME}}-client-v${{ github.ref_name }}-windows.zip `
-            -C crates/client assets locales `
-            -C ../.. resources `
             -C target/release client.exe
           tar acvf ${{env.PROJECT_NAME}}-server-v${{ github.ref_name }}-windows.zip `
             -C scripts start.ps1 `

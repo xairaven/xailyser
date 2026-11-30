@@ -14,8 +14,9 @@ fn main() {
         },
     };
 
-    let Some(workspace_root) = Path::new(&manifest_dir).parent() else {
-        eprintln!("Failed to get parent directory");
+    // Manifest dir is `<workspace>/crates/client`, so the workspace root is two levels up
+    let Some(workspace_root) = Path::new(&manifest_dir).ancestors().nth(2) else {
+        eprintln!("Failed to get workspace root directory");
         std::process::exit(1);
     };
 

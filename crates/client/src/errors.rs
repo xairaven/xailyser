@@ -25,3 +25,10 @@ impl FileError {
         }
     }
 }
+
+/// Logs a fatal error, prints it to stderr (the log file isn't visible in a terminal) and exits.
+pub fn fatal(message: &str) -> ! {
+    log::error!("{message}");
+    eprintln!("{message}");
+    std::process::exit(1);
+}

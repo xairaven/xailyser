@@ -53,8 +53,7 @@ impl Context {
         let lookup = match Lookup::load() {
             Ok(lookup) => lookup,
             Err(err) => {
-                log::error!("Failed to load lookup database: {err}");
-                std::process::exit(1);
+                crate::errors::fatal(&format!("Failed to load lookup database: {err}"))
             },
         };
 
