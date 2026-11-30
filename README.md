@@ -89,11 +89,39 @@ C:\Users\<Your-User>\.rustup\toolchains\<Your-Toolchain>\lib\rustlib\<Same-Toolc
 You'll likely need to install [Npcap](https://npcap.com/#download). During installation, make sure to check the option "Install Npcap in WinPcap API-compatible Mode."
 
 ### ⚠️ Running on Linux:
-`libpcap` is already installed on most Linux distros. But to avoid running the program under `sudo` every time, you may have to grant privileges:
+`libpcap` is already installed on most Linux distros. However, capturing packets requires the `CAP_NET_RAW` capability, which regular users don't have. Only the **server** needs it; the client runs without any extra privileges.
+
+Without it, the server still starts and the client can connect and read the server settings, but selecting a network interface fails. The server log shows:
+
+```
+Pcap Library error: libpcap error: Attempt to create packet socket failed - CAP_NET_RAW may be required
+```
+
+Instead of running the server under `sudo` (which grants far more than needed), grant just this capability to the server binary:
 
 ```bash
-sudo setcap CAP_NET_RAW+ep /path/to/server
+sudo setcap cap_net_raw+ep /path/to/server
 ```
+
+Check that it was applied:
+
+```bash
+getcap /path/to/server
+# /path/to/server cap_net_raw=ep
+```
+
+Keep in mind:
+- **Capabilities belong to the binary file, not to its name or path.** Any time the file is replaced, they are lost and `setcap` must be run again. This includes every `cargo build` / `cargo run` that rebuilds the server, and unpacking a new release over the old one.
+- When building from source, build first and then grant the capability to the resulting binary (running `cargo run` afterwards may rebuild it and drop the capability again):
+  ```bash
+  cargo build --package server --release
+  sudo setcap cap_net_raw+ep target/release/server
+  ./target/release/server
+  ```
+- The provided `start.sh` script runs `./server` from its own directory, so grant the capability to the `server` binary next to it.
+- File capabilities are ignored on file systems mounted with `nosuid` (often `/tmp`, removable drives or some network shares). If `getcap` shows the capability but capturing still fails, move the server to another location.
+- If capturing still fails on your setup, you can additionally grant `cap_net_admin`: `sudo setcap cap_net_raw,cap_net_admin+ep /path/to/server`.
+- To remove the capabilities: `sudo setcap -r /path/to/server`.
 
 ![](./readme-resources/server.png)
 
