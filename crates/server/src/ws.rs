@@ -140,7 +140,6 @@ impl WsHandler {
                             _ => break,
                         }
                     }
-                    self.send_messages(&mut stream);
                 },
                 Err(err) if err == RecvTimeoutError::Disconnected => {
                     log::error!(
@@ -160,6 +159,9 @@ impl WsHandler {
                 );
                 return;
             }
+
+            // Flush every iteration: request responses must not wait for captured frames
+            self.send_messages(&mut stream);
         }
 
         if let Ok(address) = stream.get_ref().peer_addr() {
