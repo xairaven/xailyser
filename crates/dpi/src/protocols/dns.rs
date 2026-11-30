@@ -5,7 +5,7 @@ use nom::IResult;
 use nom::bytes::take;
 use nom::number::{be_u8, be_u16, be_u32};
 use nom::{Finish, Parser, bits};
-use num_enum::TryFromPrimitive;
+use num_enum::{FromPrimitive, TryFromPrimitive};
 use serde::{Deserialize, Serialize};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use strum_macros::Display;
@@ -19,11 +19,13 @@ pub const AUTHORITATIVE_ANSWER_LENGTH_BITS: usize = 1;
 pub const TRUNCATION_FLAG_LENGTH_BITS: usize = 1;
 pub const RECURSION_DESIRED_LENGTH_BITS: usize = 1;
 pub const RECURSION_AVAILABLE_LENGTH_BITS: usize = 1;
-pub const RESERVED_LENGTH_BITS: usize = 3;
+pub const RESERVED_LENGTH_BITS: usize = 1;
+pub const AUTHENTIC_DATA_LENGTH_BITS: usize = 1;
+pub const CHECKING_DISABLED_LENGTH_BITS: usize = 1;
 pub const RESPONSE_CODE_LENGTH_BITS: usize = 4;
 
-// QR, OPCODE, AA, TC, RD, RA, Z, RCODE
-type DnsHeaderBits = (u8, u8, u8, u8, u8, u8, u8, u8);
+// QR, OPCODE, AA, TC, RD, RA, Z, AD, CD, RCODE
+type DnsHeaderBits = (u8, u8, u8, u8, u8, u8, u8, u8, u8, u8);
 
 pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     // HEADER
@@ -32,8 +34,9 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
 
     // Message Type (QR), Operation Code (OPCODE)
     // Authoritative Answer (AA), Truncation (TC), Recursion Desired (RD)
-    // Recursion Available (RA), Reserved (Z), Response Code (RCODE)
-    let (rest, (qr, opcode, aa, tc, rd, ra, z, rcode)): (&[u8], DnsHeaderBits) =
+    // Recursion Available (RA), Reserved (Z), Authentic Data (AD),
+    // Checking Disabled (CD), Response Code (RCODE)
+    let (rest, (qr, opcode, aa, tc, rd, ra, z, ad, cd, rcode)): (&[u8], DnsHeaderBits) =
         bits::bits::<_, _, nom::error::Error<_>, _, _>((
             bits::complete::take(MESSAGE_TYPE_LENGTH_BITS),
             bits::complete::take(OPERATION_CODE_LENGTH_BITS),
@@ -42,6 +45,8 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
             bits::complete::take(RECURSION_DESIRED_LENGTH_BITS),
             bits::complete::take(RECURSION_AVAILABLE_LENGTH_BITS),
             bits::complete::take(RESERVED_LENGTH_BITS),
+            bits::complete::take(AUTHENTIC_DATA_LENGTH_BITS),
+            bits::complete::take(CHECKING_DISABLED_LENGTH_BITS),
             bits::complete::take(RESPONSE_CODE_LENGTH_BITS),
         ))(rest)?;
     let message_type =
@@ -54,9 +59,12 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
     let recursion_desired = parser::cast_to_bool(rd).map_err(|err| err.to_nom(bytes))?;
     let recursion_available =
         parser::cast_to_bool(ra).map_err(|err| err.to_nom(bytes))?;
+    // Only the single Z bit is reserved; AD and CD are DNSSEC flags (RFC 4035)
     if z != 0 {
         return Err(ParserError::ErrorVerify.to_nom(bytes));
     }
+    let authentic_data = parser::cast_to_bool(ad).map_err(|err| err.to_nom(bytes))?;
+    let checking_disabled = parser::cast_to_bool(cd).map_err(|err| err.to_nom(bytes))?;
     let response_code = ResponseCode::try_from(rcode)
         .map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
 
@@ -80,6 +88,8 @@ pub fn parse(bytes: &[u8]) -> IResult<&[u8], ProtocolData> {
         truncation,
         recursion_desired,
         recursion_available,
+        authentic_data,
+        checking_disabled,
         response_code,
 
         question_entries,
@@ -140,13 +150,11 @@ fn parse_question_section<'a>(
 
     // QTYPE
     let (rest, qtype) = be_u16().parse(rest)?;
-    let qtype =
-        DnsType::try_from(qtype).map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
+    let qtype = DnsType::from(qtype);
 
     // QCLASS
     let (rest, qclass) = be_u16().parse(rest)?;
-    let qclass =
-        Class::try_from(qclass).map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
+    let qclass = Class::from(qclass);
 
     let section = QuestionEntry {
         name: qname,
@@ -236,13 +244,13 @@ fn parse_resource_record<'a>(
 
     // TYPE
     let (rest, record_type) = be_u16().parse(rest)?;
-    let record_type = DnsType::try_from(record_type)
-        .map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
+    let record_type = DnsType::from(record_type);
 
     // CLASS
     let (rest, class) = be_u16().parse(rest)?;
     let class =
-        Class::try_from(class).map_err(|_| ParserError::ErrorVerify.to_nom(bytes))?;
+        // For OPT (EDNS0) records this field is the UDP payload size, not a class
+        Class::from(class);
 
     // TTL
     let (rest, time_to_live) = be_u32().parse(rest)?;
@@ -288,6 +296,8 @@ pub struct Header {
     pub truncation: bool,
     pub recursion_desired: bool,
     pub recursion_available: bool,
+    pub authentic_data: bool,
+    pub checking_disabled: bool,
     pub response_code: ResponseCode,
 
     pub question_entries: u16,
@@ -351,9 +361,7 @@ pub enum ResponseCode {
     Reserved = 15,
 }
 
-#[derive(
-    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
-)]
+#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, FromPrimitive)]
 #[repr(u16)]
 pub enum DnsType {
     A = 1,           // A host address
@@ -383,6 +391,7 @@ pub enum DnsType {
     KX = 36,         // 	Key Exchanger record
     CERT = 37,       // Certificate record
     DNAME = 39,      // 	Delegation name record
+    OPT = 41,        // EDNS0 option pseudo-record (RFC 6891)
     APL = 42,        // Address Prefix List
     DS = 43,         // Delegation signer
     SSHFP = 44,      // SSH Public Key Fingerprint
@@ -418,6 +427,10 @@ pub enum DnsType {
 
     TA = 32768,  // 	DNSSEC Trust Authorities
     DLV = 32769, // DNSSEC Lookaside Validation record
+
+    // Any type not listed above. Keeps the whole packet parseable.
+    #[num_enum(catch_all)]
+    Unknown(u16),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -523,9 +536,7 @@ impl DnsTypeData {
     }
 }
 
-#[derive(
-    Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, TryFromPrimitive,
-)]
+#[derive(Clone, Debug, Display, Serialize, Deserialize, PartialEq, Eq, FromPrimitive)]
 #[repr(u16)]
 pub enum Class {
     IN = 1, // The Internet
@@ -534,6 +545,9 @@ pub enum Class {
     HS = 4, // Hesiod [Dyer 87]
 
     ALL = 255,
+
+    #[num_enum(catch_all)]
+    Unknown(u16),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -663,6 +677,8 @@ mod tests {
                 truncation: false,
                 recursion_desired: true,
                 recursion_available: false,
+                authentic_data: false,
+                checking_disabled: false,
                 response_code: ResponseCode::NoErrorCondition,
                 question_entries: 1,
                 answer_records: 0,
@@ -763,6 +779,8 @@ mod tests {
                 truncation: false,
                 recursion_desired: true,
                 recursion_available: true,
+                authentic_data: false,
+                checking_disabled: false,
                 response_code: ResponseCode::NoErrorCondition,
                 question_entries: 1,
                 answer_records: 0,
@@ -878,6 +896,8 @@ mod tests {
                 truncation: false,
                 recursion_desired: true,
                 recursion_available: true,
+                authentic_data: false,
+                checking_disabled: false,
                 response_code: ResponseCode::NoErrorCondition,
                 question_entries: 1,
                 answer_records: 2,
@@ -992,5 +1012,83 @@ mod tests {
         });
 
         assert!(frame_type.is_some());
+    }
+
+    // `example.com`, type A, class IN
+    const QUESTION_EXAMPLE_COM: &str = "076578616D706C6503636F6D0000010001";
+    // EDNS0 OPT pseudo-record: root name, type 41, UDP payload size 1232, no options
+    const OPT_RECORD: &str = "00002904D0000000000000";
+
+    fn parse_hex(hex_str: &str) -> DNS {
+        let bytes = hex::decode(hex_str).unwrap();
+        let Ok((_, ProtocolData::DNS(dns))) = parse(&bytes) else {
+            panic!("DNS message was rejected: {hex_str}")
+        };
+        dns
+    }
+
+    #[test]
+    fn test_query_with_authentic_data_bit() {
+        // Flags 0x0120: RD + AD, as glibc sends with `options trust-ad`
+        let dns = parse_hex(&format!("123401200001000000000000{QUESTION_EXAMPLE_COM}"));
+        assert!(dns.header.recursion_desired);
+        assert!(dns.header.authentic_data);
+        assert!(!dns.header.checking_disabled);
+    }
+
+    #[test]
+    fn test_query_with_checking_disabled_bit() {
+        // Flags 0x0110: RD + CD
+        let dns = parse_hex(&format!("123401100001000000000000{QUESTION_EXAMPLE_COM}"));
+        assert!(dns.header.checking_disabled);
+        assert!(!dns.header.authentic_data);
+    }
+
+    #[test]
+    fn test_query_with_reserved_bit_rejected() {
+        // Flags 0x0140: RD + Z (the only reserved bit left)
+        let bytes =
+            hex::decode(format!("123401400001000000000000{QUESTION_EXAMPLE_COM}"))
+                .unwrap();
+        assert!(parse(&bytes).is_err());
+    }
+
+    #[test]
+    fn test_query_with_edns0_opt_record() {
+        // RD + AD and an OPT record: what systemd-resolved sends upstream
+        let dns = parse_hex(&format!(
+            "123401200001000000000001{QUESTION_EXAMPLE_COM}{OPT_RECORD}"
+        ));
+        assert_eq!(dns.question_section.len(), 1);
+        assert_eq!(dns.question_section[0].name, "example.com");
+        assert_eq!(dns.additional_section.len(), 1);
+
+        let opt = &dns.additional_section[0];
+        assert_eq!(opt.record_type, DnsType::OPT);
+        assert_eq!(opt.class, Class::Unknown(1232));
+        assert_eq!(opt.data, DnsTypeData::Unknown);
+    }
+
+    #[test]
+    fn test_response_with_edns0_opt_record() {
+        // Response 0x8180: QR + RD + RA. Answer: example.com A 93.184.215.14 (pointer to question name)
+        let answer = "C00C000100010000012C00045DB8D70E";
+        let dns = parse_hex(&format!(
+            "123481800001000100000001{QUESTION_EXAMPLE_COM}{answer}{OPT_RECORD}"
+        ));
+        assert_eq!(dns.header.message_type, MessageType::Response);
+        assert_eq!(dns.answer_section.len(), 1);
+        assert_eq!(
+            dns.answer_section[0].data,
+            DnsTypeData::AIPv4(Ipv4Addr::new(93, 184, 215, 14))
+        );
+        assert_eq!(dns.additional_section[0].record_type, DnsType::OPT);
+    }
+
+    #[test]
+    fn test_unknown_record_type_keeps_message() {
+        // Question with an unassigned type 0x0063 (99) and class IN
+        let dns = parse_hex("123401000001000000000000076578616D706C6503636F6D0000630001");
+        assert_eq!(dns.question_section[0].entry_type, DnsType::Unknown(99));
     }
 }
